@@ -1,11 +1,13 @@
 ---
 name: skill-2d
-description: Cria animação 2D para shorts (1080x1920) e vídeos longos (1920x1080), com personagens e mundo 2D e efeitos 3D (explosão, fumaça, estilhaço, partículas), emoções exageradas, palavrão liberado e estilo copiado das referências que o usuário mandar. Tem modo fan-art para personagens famosos. Use quando o usuário digitar /skill-2d, pedir desenho animado, animação 2D, cartoon, fan-art animada, vídeo "igual a esse" em 2D, ou mandar imagem ou vídeo de referência de um estilo 2D para guardar ou imitar.
+description: Cria animação com cara de desenho 2D, feita em 3D no Blender com contorno e sombra de desenho, para shorts (1080x1920) e vídeos longos (1920x1080), com efeitos 3D (explosão, fumaça, magia, impacto), emoções exageradas, palavrão liberado e estilo copiado das referências que o usuário mandar. Tem modo fan-art para personagens famosos. Use quando o usuário digitar /skill-2d, pedir desenho animado, animação 2D, cartoon, fan-art animada, vídeo "igual a esse" em 2D, ou mandar imagem ou vídeo de referência de um estilo 2D para guardar ou imitar.
 ---
 
 # Skill 2D
 
-Regra da casa: **personagem 2D, mundo 2D, efeito 3D**. O contraste entre o chapado e o volume é a assinatura. Não passe personagem ou cenário para 3D.
+Regra da casa: **parece desenho, mas é 3D pintado**. As referências do usuário são assim: sombra dura em 2 tons, contorno por fora, rosto desenhado chapado, câmera andando dentro do cenário.
+
+> Em construção: o corpo do personagem principal ainda não bate com a folha do usuário (braço comprido e que estica, manga fina, pernas juntas, cabeça redonda demais). Corrija isso em `motor/personagem.py` antes de entregar vídeo com ele.
 
 Escolha pelo pedido:
 
@@ -36,35 +38,36 @@ O alvo é ficar quase igual no estilo, então meça em vez de descrever de memó
    - **Não fazer**: o que quebra o estilo.
 4. Desenhe um personagem parado e ponha lado a lado com a referência numa imagem só. Ajuste até a diferença ficar pequena e mostre ao usuário.
 
-Sem ficha de estilo, use o boneco padrão do modelo e diga que o traço é provisório.
+Estilos prontos em `motor/kit.py` (`ESTILOS`): `ameixa` (contorno grosso escuro, sombra roxa), `roxo` (contorno e rosto roxos) e `pintado` (linha fina, íris brilhante, sombra lilás). Estilo e cenário são independentes: qualquer um combina com qualquer outro.
 
 ## 2. Fazer o vídeo
 
 1. **Roteiro.** Fala, ação, emoção e tempo de cada cena. Mostre ao usuário antes de gastar crédito com voz.
    - Short: o problema aparece até 2 s, uma virada a cada 3 a 5 s, 15 a 60 s no total, final que emenda no começo.
    - Longo: gancho nos primeiros 15 s, blocos de 1 a 2 min, cada um com sua virada. Não estique um short.
-2. **Projeto.** Copie `modelo/` para uma pasta nova e reescreva `cena.js`. Para o traço da ficha, mude `personagem()` em `kit2d.js` da cópia. Longo: uma pasta por bloco.
+2. **Cena.** Copie um arquivo de `exemplo/` para a pasta do vídeo e reescreva. Longo: um arquivo por bloco.
+   - O cenário nasce do tema do roteiro: monte com as peças de `motor/cenario.py` e crie as que faltarem. Respeite a escala escrita no topo desse arquivo: cenário pequeno estraga o estilo.
+   - O elenco muda a cada vídeo. Fixos são só os de `motor/elenco.py`, que o usuário pediu para guardar; `principal()` é o personagem principal dele.
 3. **Voz.** Uma voz por personagem, na ferramenta de voz disponível, com o palavrão inteiro. Junte num arquivo só, nos tempos de `CENA.falas`. Transcreva o resultado para conferir se nada foi suavizado e para preencher `palavras: [{p, ini}]` na legenda.
-4. **Foto antes de filme.** Confira um quadro de cada emoção e o auge de cada efeito.
+4. **Foto antes de filme.** Confira um quadro de cada corte, de cada emoção e o auge de cada efeito.
    ```bash
-   node scripts/render.js PASTA foto.png --foto 2.5
+   python motor/render.py CENA.py foto.png --foto 2.5 --rapido
    ```
-5. **Render.**
+5. **Render.** Precisa de `pip install bpy` e de `ffmpeg`.
    ```bash
-   node scripts/render.js PASTA saida.mp4 --audio mix.wav --voz voz.wav            # short
-   node scripts/render.js PASTA saida.mp4 --longo --audio mix.wav --voz voz.wav    # longo
+   python motor/render.py CENA.py saida.mp4 --audio mix.wav --voz voz.wav            # short
+   python motor/render.py CENA.py saida.mp4 --longo --audio mix.wav --voz voz.wav    # longo
    ```
-   `--audio` vai para o vídeo; `--voz` só move a boca, para música e explosão não a abrirem. `--de` e `--ate` rendem um trecho. Precisa de Node com `playwright` e de `ffmpeg`. Junte os blocos do longo com `ffmpeg -f concat`.
+   `--audio` vai para o vídeo; `--voz` só move a boca. `--rapido` sai em metade do tamanho, para aprovar antes. `--de` e `--ate` rendem um trecho. Em 4 núcleos, um quadro inteiro leva uns 5 s: 10 s de vídeo dão perto de meia hora. Vídeo longo pede GPU.
 6. **Confira** uma folha de quadros do arquivo final: boca, legenda e efeito no tempo certo, nada cobrindo rosto na hora da fala. O script já confere tamanho e número de quadros.
 
-### O que o modelo tem
+### O que o motor tem
 
-- `personagem(t, {quem, x, y, emocao, desde, bracos, vira, ...})`: `quem` liga a boca às falas; `desde` é o instante em que a emoção mudou.
-- Emoções: `neutro`, `raiva`, `alegria`, `tristeza`, `medo`, `choque`, `deboche`. Nova emoção é uma linha em `EMOCOES`.
-- `camera`, `legenda`, e `clarao`, que pinta a luz do efeito 3D no mundo 2D. Sem ele o efeito parece colado por cima.
-- `explosao({x, y, ini, raio})` e `particulas({n, cor, tam, sobe})`. A ordem de chamada é a ordem das camadas: antes do personagem fica atrás dele.
-- Efeito 3D novo: monte uma `THREE.Scene`, posicione com `ponto(x, y, z)` e chame `mostra3d(cena)`.
-- Tudo depende só de `t`. Use `sorte(n)` em vez de `Math.random()`, senão o vídeo pisca.
+- `personagem.py`: `Personagem(...)`, `EMOCOES`, `POSES` e `multidao(...)`. `pose(t, emo=[(instante, nome)], mao=[(instante, nome)], anda, passo, ...)`.
+- `cenario.py`: casa, muro de pedra, árvore, coluna, arco, tocha, escadaria, barraca, bandeirinhas, luz de janela etc.
+- `efeitos.py`: `Explosao`, `Impacto`, `Coluna` (magia), `Estrela`, `Velocidade`, `Lascas`. Crie em `monta()`; em `quadro(t)`, chame `.anima(t)` depois de `camera(...)`.
+- Na cena, `IMPACTO=[(ini, fim)]` deixa o quadro preto e branco; `DRAMA=[(ini, fim)]` deixa azul e preto, só com o vermelho.
+- Tudo depende só de `t`. Use `sorte(n)` em vez de `random`, senão o vídeo pisca.
 
 ### Linguagem e emoção
 
