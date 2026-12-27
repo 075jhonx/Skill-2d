@@ -26,7 +26,9 @@ def desenha(a, quadros, nome):
     r.image_settings.file_format = "PNG"; r.image_settings.compression = 15
     if a.rapido: r.resolution_percentage = 50; bpy.context.scene.cycles.samples = 4
     for i, t in quadros:
-        m.quadro(t); kit.fecha_quadro(); r.filepath = nome(i); bpy.ops.render.render(write_still=True)
+        m.quadro(t); u = f"{os.path.dirname(nome(i))}/u_{kit.fecha_quadro()}.png"
+        if not os.path.exists(u): r.filepath = u; bpy.ops.render.render(write_still=True)
+        os.link(u, nome(i))  # quadro igual a outro não é renderizado de novo
 
 def legenda(m, a, arq, w, h):
     """ASS com 3 palavras por vez e a atual em amarelo.
@@ -63,7 +65,7 @@ def main():
     p.add_argument("--fps", type=int, default=30); p.add_argument("--de", type=float, default=0); p.add_argument("--ate", type=float); p.add_argument("--foto", type=float)
     p.add_argument("--fios", type=int, default=os.cpu_count()); a = p.parse_args()
     if a._parte:
-        i, n, tot = map(int, a._parte.split("/")); return desenha(a, [(q, a.de + q / a.fps) for q in range(i, tot, n)], lambda q: f"{a._pasta}/{q:06d}.png")
+        i, n, tot = map(int, a._parte.split("/")); return desenha(a, [(q, a.de + q / a.fps) for q in range(tot) if q // a.fps % n == i], lambda q: f"{a._pasta}/{q:06d}.png")
     w, h = (1920, 1080) if a.longo else (1080, 1920)
     if a.rapido: w, h = w // 2, h // 2
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(a.saida))) as d:
@@ -74,7 +76,7 @@ def main():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{d}/f.png", "-filter_complex", acabamento(m, a.foto), "-frames:v", "1", a.saida], check=True); return
         ate = min(a.ate or m.DURACAO, m.DURACAO); tot = round((ate - a.de) * a.fps)
         if tot <= 0: sys.exit("trecho vazio: confira --de, --ate e DURACAO")
-        n = min(os.cpu_count(), tot); base = [sys.executable, os.path.abspath(__file__), a.cena, a.saida, "--fps", str(a.fps), "--de", str(a.de), "--fios", "1", "--_pasta", d]
+        n = min(os.cpu_count(), -(-tot // a.fps)); base = [sys.executable, os.path.abspath(__file__), a.cena, a.saida, "--fps", str(a.fps), "--de", str(a.de), "--fios", "1", "--_pasta", d]
         base += ["--longo"] * a.longo + ["--rapido"] * a.rapido + (["--audio", a.audio] if a.audio else []) + (["--voz", a.voz] if a.voz else [])
         ps = [subprocess.Popen(base + ["--_parte", f"{i}/{n}/{tot}"], stdout=subprocess.DEVNULL) for i in range(n)]
         if any([q.wait() for q in ps]): sys.exit("erro na cena: veja a mensagem acima")

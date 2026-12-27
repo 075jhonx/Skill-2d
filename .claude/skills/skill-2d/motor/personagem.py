@@ -2,15 +2,15 @@
 from kit import *
 
 # lid: abertura do olho; la: inclinação da pálpebra (+ brava); bz, ba, bc: sobrancelha (altura, inclinação, arco)
-# pup: tamanho da pupila; k: curva da boca (+ sorri); mw: largura; o: abertura; rub: rubor; gota/lagr: suor e lágrima
-_N = dict(lid=.95, la=0., bz=0., ba=0., bc=.05, pup=1., k=.25, mw=1., o=0., rub=0., gota=0., lagr=0., incl=0., cab=0.)
+# pup: tamanho da pupila; k: curva da boca (+ sorri); mw: largura; o: abertura; rub: rubor; gota/lagr: suor e lágrima; zz: boca em zigue-zague; tens: riscos de tensão na testa
+_N = dict(lid=.95, la=0., bz=0., ba=0., bc=.05, pup=1., k=.25, mw=1., o=0., rub=0., gota=0., lagr=0., incl=0., cab=0., zz=0., tens=0.)
 EMOCOES = {n: {**_N, **e} for n, e in {
     "neutro": {},
     "raiva": dict(lid=.68, la=.5, bz=-.07, ba=.55, bc=-.02, pup=.85, k=-.8, rub=.55, incl=.1, cab=.1),
-    "furia": dict(lid=.6, la=.6, bz=-.08, ba=.6, bc=0., pup=.55, k=-.2, mw=.8, incl=.12, cab=.18),
+    "furia": dict(lid=.6, la=.6, bz=-.08, ba=.6, bc=0., pup=.55, k=-.2, mw=.8, incl=.12, cab=.18, tens=1.),
     "alegria": dict(lid=1., bz=.08, bc=.09, pup=1.15, k=1., mw=1.25, o=.35, rub=.15, incl=-.05, cab=-.08),
     "feliz_fechado": dict(lid=0., bz=.06, bc=.09, k=1., mw=1.2, rub=.2, cab=-.05),
-    "tristeza": dict(lid=.8, la=-.3, bz=.05, ba=-.5, pup=1.15, k=-.7, mw=.8, lagr=1., incl=.08, cab=.2),
+    "tristeza": dict(lid=.8, la=-.3, bz=.05, ba=-.5, pup=1.15, k=-.2, mw=.8, lagr=1., incl=.08, cab=.2, zz=1.),
     "medo": dict(lid=1.12, bz=.14, ba=-.35, pup=.5, k=-.5, o=.2, mw=1.1, gota=1., incl=-.12, cab=-.05),
     "choque": dict(lid=1.2, bz=.2, bc=.1, pup=.42, k=0., mw=.8, o=.9, incl=-.16, cab=-.12),
     "deboche": dict(lid=.5, bz=.02, bc=.06, k=.8, mw=.9, cab=-.06, incl=-.04),
@@ -25,6 +25,12 @@ POSES = {
     "soco": ((.06, .86, 1.46, 0.), (.40, -.1, .92, 0.)), "guarda": ((.24, .50, 1.06, 0.), (.20, .56, 1.02, 0.)),
     "acena": ((.72, .16, 1.55, 1.), (.44, .06, .49, .3)),
 }
+# proporções medidas nos vídeos, para uma altura de 2,24. cab: escala da cabeça; hz: altura do quadril; tl: tronco; br: ombro ao pulso
+CORPOS = {
+    "jovem":   dict(cab=.60, hz=.90, tl=.66, br=.66, pe=.13),   # cabeça 29%, tronco 30%, perna 40%
+    "cartum":  dict(cab=.76, hz=.74, tl=.64, br=.58, pe=.13),   # cabeça 36%, tronco 32%, perna 32%
+    "chibi":   dict(cab=1.0, hz=.60, tl=.52, br=.42, pe=.205),  # cabeça 50%, tronco 25%, perna 26%
+}
 NO, NL = 41, 24  # pontos do contorno do olho e das linhas
 
 def _trans(chaves, t, d, tab, passa=True):
@@ -38,11 +44,11 @@ class Personagem:
     def __init__(s, nome, pele="#f3c39a", cabelo="curto", cor_cabelo="#4a2618", roupa="#2f8f86", gola=None, manga=1., calca="#2f2f48",
                  sapato="#f4efe6", iris="#7a4426", chapeu=None, cor_chapeu="#8a5a34", colete=None, cinto=None, saia=None, capa=None,
                  bigode=None, barba=None, orelha="redonda", velho=False, tam=1., largo=1., detalhe=True, mao=None,
-                 iris2=None, corado=False, estampa=None, cor_estampa="#f6cf1c", moletom=False, sola=None, cadarco=None, olho=1., tipo_olho=None, cabeca=None):
+                 iris2=None, corado=False, estampa=None, cor_estampa="#f6cf1c", moletom=False, sola=None, cadarco=None, olho=1., tipo_olho=None, corpo=None, forma=(.56, .53, .54), grosso=1.):
         """barba: True (cheia), "cavanhaque" ou uma cor. estampa: texto no peito. moletom: capuz caído, cordão e barra. iris2: cor de baixo da íris."""
         s.nome, s.tam, s.largo, s.detalhe, s.cap = nome, tam, largo, detalhe, capa
         s.sem = sum(map(ord, nome)); s.tem = {}
-        s.R = V(.56, .53, .54); est = tipo_olho or EST["olho"]; s.cabk = cabeca or EST["cabeca"]
+        s.R = V(*forma); s.C = CORPOS[corpo or EST["corpo"]]; est = tipo_olho or EST["olho"]
         s.tpele = tinta(pele, unico=True, brilho=0); s.cpele = V(*cor(pele))
         T = lambda c, **k: tinta(c, "pincel" if est == "iris" else "lisa", **k)
         s.pc = {}
@@ -54,7 +60,7 @@ class Personagem:
             P("orelha", junta(m), s.tpele)
         s.coberto = chapeu in ("aba", "palha", "bone", "capuz", "lenco"); s._cabelo(P, cabelo, cor_cabelo, est)
         if chapeu: s._chapeu(P, chapeu, cor_chapeu)
-        s.corado = corado; s.olho = olho; s.iris2 = iris2 or tuple(x * .4 + .6 * y for x, y in zip(cor("#ffd9b8"), cor(iris))); s.csob = cor_cabelo
+        s.corado = corado; s.gr = grosso; s.olho = olho; s.iris2 = iris2 or tuple(x * .4 + .6 * y for x, y in zip(cor("#ffd9b8"), cor(iris))); s.csob = cor_cabelo
         if barba == "cavanhaque":
             P("barba", junta([s._mecha(a * .35, -.82, a, -1.05 + .55 * abs(a), .036, 1.05, .07 - .16 * abs(a)) for a in np.linspace(-.34, .34, 11)] + [s._mecha(0, -.73, 0, -.92, .035, 1.03)]), tinta(cor_cabelo, brilho=0)); barba = None
         cc = barba if isinstance(barba, str) else cor_cabelo
@@ -193,6 +199,10 @@ class Personagem:
                 if est != "cheio": D("bri" + l, cheia, "#ffffff"); D("brj" + l, cheia, "#ffffff")
                 D("gotaL" + l, cheia, "#3a5fd0"); D("gota" + l, cheia, "#c8ecff")
                 if est == "iris": D("boch" + l, cheia, tuple(s.cpele * (V(1., .66, .64) if not s.corado else V(1., .60, .60))))
+            if est == "iris":
+                for i in range(6): D(f"risco{i}", fita2, tuple(s.cpele * V(.95, .42, .42)))
+                for i in range(7): D(f"tens{i}", fita2, tuple(s.cpele * V(.45, .40, .42)))
+                for l in "de": D("vinco" + l, fita2, tuple(s.cpele * V(.62, .50, .50)))
             if est == "iris": D("nariz", fita2, tuple(s.cpele * V(.45, .25, .25)))
         for l in "de": D("sob" + l, fita2, L if est != "iris" else tuple(x * .55 for x in cor(cc)))
         D("boca", cheia, L if est == "cheio" else "#5a1424"); D("bocal", fita2, L)
@@ -210,7 +220,7 @@ class Personagem:
         g = np.linspace(0, 2 * math.pi, NO); q = np.linspace(-1, 1, NL); fino = {"branco": 1., "cheio": 1.7, "iris": .85}[s.est]
         pisca = 1. if (t * .31 + sorte(s.sem)) % 1 > .045 else 0.
         lid = e["lid"] * pisca if e["lid"] < 1.15 else e["lid"]
-        cx, w, h, by = {"branco": (.33, .215, .27, -.10), "cheio": (.34, .20, .20, -.08), "iris": (.42, .17, .215, -.16)}[s.est]; w, h = w * s.olho, h * s.olho
+        cx, w, h, by = {"branco": (.33, .215, .27, -.10), "cheio": (.34, .20, .20, -.08), "iris": (.39, .180, .265, -.17)}[s.est]; w, h = w * s.olho, h * s.olho
         for lt, l in (("d", 1), ("e", -1)):
             topo = lambda x: by - h + 2 * h * lid * .97 + e["la"] * .30 * (x - cx) * 1.6   # x medido para fora
             ox, oy = w * np.cos(g), h * np.sin(g)
@@ -219,14 +229,14 @@ class Personagem:
             aberto = lid > .12
             if s.detalhe or s.est == "cheio":
                 if aberto:
-                    pr = {"branco": (.105, .185), "cheio": (.17, .20), "iris": (.135, .175)}[s.est]; pr = (pr[0] * s.olho, pr[1] * s.olho); p = e["pup"] if s.est != "iris" else .55 + .45 * e["pup"]
+                    pr = {"branco": (.105, .185), "cheio": (.17, .20), "iris": (.158, .240)}[s.est]; pr = (pr[0] * s.olho, pr[1] * s.olho); p = e["pup"] if s.est != "iris" else .55 + .45 * e["pup"]
                     px = cx - .035 * (s.est == "branco") + l * olha[0] * .10; py = by - .02 + olha[1] * .08
                     ponto = lambda f, dx=0., dy=0.: (np.clip(px + dx + pr[0] * p * f * np.cos(g), cx - w * .97, cx + w * .97), corta(px + dx + pr[0] * p * f * np.cos(g), py + dy + pr[1] * p * f * np.sin(g)))
                     s._cheia("branco" + lt, l * a, b, 1.006); s._cheia("pup" + lt, l * ponto(1.)[0], ponto(1.)[1], 1.012)
                     if s.est == "iris":
                         s._cheia("claro" + lt, l * ponto(.72, 0, -.05)[0], ponto(.72, 0, -.05)[1], 1.015); s._cheia("esc" + lt, l * ponto(.52, 0, .015)[0], ponto(.52, 0, .015)[1], 1.018)
                     if s.est != "cheio":
-                        x, y = ponto(.24, -.045 * l * p, .075 * p); s._cheia("bri" + lt, l * x, y, 1.022); x, y = ponto(.13, .05 * l * p, -.06 * p); s._cheia("brj" + lt, l * x, y, 1.022)
+                        x, y = ponto(.24, -.050 * l * p, .105 * p); s._cheia("bri" + lt, l * x, y, 1.022); x, y = ponto(.13, .06 * l * p, -.09 * p); s._cheia("brj" + lt, l * x, y, 1.022)
                     em_cima = b > topo(a) - .012
                     s._fita("linha" + lt, l * a, b, np.where(em_cima | (np.sin(g) > .45), .020, .007 if s.est != "cheio" else 0.) * fino, 1.026)
                     if s.est == "cheio": s.tem["branco" + lt] = None
@@ -238,15 +248,22 @@ class Personagem:
                     s._fita("linha" + lt, l * (cx + w * 1.05 * x), by - .03 + arco * (x * x - .5), .019 * fino * (1.02 - x**4), 1.026)
                 for n, liga, gx, gy, fase in (("lagr", e["lagr"], cx + .08, by - h * .9, .55), ("gota", e["gota"] * (l > 0), .78, .42, .8)):
                     if liga > .5:
-                        f = (t * fase + .5 * (l < 0)) % 1; r = .062 * min(1, f * 5)
+                        f = (t * fase + .5 * (l < 0)) % 1 if not EST.get("segura") else .12; r = .062 * min(1, f * 5)
                         for nn, k in (("gotaL", 1.25), ("gota", 1.)):
                             ga = gx + r * k * np.cos(g) * np.where(np.sin(g) > 0, 1 - np.sin(g) ** 1.5 * .9 if False else 1 - np.clip(np.sin(g), 0, 1) * .85, 1); gb = gy - f * .28 + r * k * np.where(np.sin(g) > 0, 2.1, 1.15) * np.sin(g)
                             s._cheia(nn + lt, l * ga, gb, 1.03 if nn == "gotaL" else 1.034)
                         break
                 else: s.tem["gota" + lt] = s.tem["gotaL" + lt] = None
                 if s.est == "iris": s._cheia("boch" + lt, l * (.68 + .17 * np.cos(g)), -.45 + .10 * np.sin(g), 1.003) if e["rub"] > .1 or s.corado else s.tem.__setitem__("boch" + lt, None)
-            bw = .19 if s.est != "iris" else .15
-            s._fita("sob" + lt, l * (cx + bw * q), by + h + .13 + e["bz"] + e["ba"] * .55 * bw * q + e["bc"] * (1 - q * q), (.017 if s.est == "branco" else .026) * fino * (1 - np.abs(q) ** 3 * (.85 if s.est != "cheio" else .15)), 1.006)
+            bw = .19 if s.est != "iris" else .17
+            s._fita("sob" + lt, l * (cx + bw * q), by + h + (.13 if s.est != "iris" else .17) + e["bz"] + e["ba"] * .55 * bw * q + e["bc"] * (1 - q * q), (.017 if s.est == "branco" else .026) * fino * (1 - np.abs(q) ** 3 * (.85 if s.est != "cheio" else .15)), 1.006)
+        if "vincod" in s.fc:
+            cor_ = e["rub"] > .1 or s.corado
+            for i in range(6):
+                l = 1 if i < 3 else -1; a0 = .62 + .05 * (i % 3)
+                s._fita(f"risco{i}", l * (a0 + .025 * q), -.45 + .035 * q, .006, 1.006) if cor_ else s.tem.__setitem__(f"risco{i}", None)
+            for i in range(7): s._fita(f"tens{i}", np.full(NL, .24 + .055 * i), .52 - .04 * (i % 2) + .17 * q, .004, 1.004) if e["tens"] > .5 else s.tem.__setitem__(f"tens{i}", None)
+            for lt, l in (("d", 1), ("e", -1)): s._fita("vinco" + lt, l * (cx + w * .8 * q), by + h * max(lid, .3) * 2 - h + .055 + .035 * (1 - q * q) + e["la"] * .3 * w * q, .005, 1.005)
         # boca
         o = max(ab, e["o"] * (1 if ab < .05 else .5)); mw = .16 * e["mw"] * (1 - .25 * o) * (1.15 if s.est == "branco" else .8); my = {"branco": -.60, "cheio": -.52, "iris": -.66}[s.est]
         topo = lambda x: my + e["k"] * .055 * (x * x) + .02 * o
@@ -260,7 +277,8 @@ class Personagem:
             x2 = np.linspace(0, 2 * math.pi, NL); xx = np.cos(x2); s._fita("bocal", mw * xx, np.where(np.sin(x2) >= 0, topo(xx), topo(xx) - .25 * o * np.sqrt(np.clip(1 - xx * xx, 0, 1)) ** .8), .010 * fino, 1.02)
         else:
             for n in ("boca", "dente", "lingua"): s.tem[n] = None
-            s._fita("bocal", mw * q * .95, topo(q), .014 * fino * (1.05 - q**6), 1.02)
+            dente = (np.abs((q * 4.5 + .5) % 2 - 1) - .5) * .05 if e["zz"] > .5 else 0.
+            s._fita("bocal", mw * q * .95, topo(q) + dente, .014 * fino * (1.05 - q**6), 1.02)
         if "nariz" in s.fc: s._fita("nariz", .035 * q, -.47 + .02 * q * q, .007, 1.008)
         if s.velho:
             for i, (ax, bb, r, c) in enumerate(((0, .44, .22, .02), (0, .36, .26, .02), (.27, -.60, .02, .1), (-.27, -.60, .02, .1), (.44, -.43, .1, -.03), (-.44, -.43, .1, -.03))):
@@ -270,54 +288,56 @@ class Personagem:
     def pose(s, t, x=0., y=0., z=0., ang=0., emo=((0, "neutro"),), mao=((0, "solto"),), olhar=(0., 0.), pupila=None, anda=0., passo=0., agacha=0., incl=0., senta=False, vento=.2, fala=None):
         """ang: 0 olha para a câmera (-y), + vira para a direita do quadro. olhar: giro da cabeça (lado, cima).
         emo e mao: linha do tempo [(instante, nome)]. anda: 0 parado, 1 passo cheio; passo: fase em radianos."""
-        A, B, k, dt = _trans(emo, t, .22, EMOCOES); e = {n: A[n] + (B[n] - A[n]) * k for n in A}
-        for n in ("lagr", "gota"): e[n] = B[n]
+        A, B, k, dt = _trans(emo, t, .1 if EST.get("segura") else .22, EMOCOES); e = {n: A[n] + (B[n] - A[n]) * k for n in A}
+        for n in ("lagr", "gota", "zz", "tens"): e[n] = B[n]
+        seg = EST.get("segura")
         ab = boca(s.nome, t) if fala is None else fala
-        A, B, km, _ = _trans(mao, t, .28, POSES); M = [np.array(a) + (np.array(b) - np.array(a)) * km for a, b in zip(A, B)]
-        resp = math.sin(t * 2.6 + s.sem) * .012; G = s.tam; W = Rz(ang)
+        if EST.get("segura"): ab = boca(s.nome, int(t * 10) / 10) if fala is None else fala; ab = 0. if ab < .15 else .35 if ab < .5 else .8  # três bocas, a 10 por segundo
+        A, B, km, _ = _trans(mao, t, .12 if EST.get("segura") else .28, POSES); M = [np.array(a) + (np.array(b) - np.array(a)) * km for a, b in zip(A, B)]
+        resp = 0. if EST.get("segura") else math.sin(t * 2.6 + s.sem) * .012; G = s.tam; W = Rz(ang)
         mundo = lambda v: (np.asarray(v) * G) @ W.T + V(x, y, z)
         def poe(n, v):
             if n in s.pc: s.pc[n][0].muda(mundo(v))
-        inc = e["incl"] + incl; hz = .60 - .32 * agacha - (.24 if senta else 0) + abs(math.sin(passo)) * .05 * anda + resp * .3
-        qd = V(0, 0, hz); I = Rx(inc); L = s.largo
+        inc = e["incl"] + incl; hz = s.C["hz"] * (1 - .5 * agacha) - (.24 if senta else 0) + abs(math.sin(passo)) * .05 * anda + resp * .3
+        qd = V(0, 0, hz); I = Rx(inc); L = s.largo; tl, br = s.C["tl"], s.C["br"]; e56 = tl / .56
         ombro = lambda v: qd + I @ V(*v)
-        pesc = ombro((0, 0, .56 + resp))
+        pesc = ombro((0, 0, tl + resp))
         poe("quadril", tubo([qd + V(0, 0, .02 + .10 * i / 8) for i in range(9)], .205 * L, 20)[0])
-        poe("tronco", tubo([qd + I @ V(0, .02 * math.sin(i / 8 * 3), .17 + .39 * i / 8 + resp * i / 8) for i in range(9)], np.array([.225, .24, .245, .245, .24, .235, .23, .20, .12]) * L, 20)[0])
+        poe("tronco", tubo([qd + I @ V(0, .02 * math.sin(i / 8 * 3), .17 + (tl - .17) * i / 8 + resp * i / 8) for i in range(9)], np.array([.225, .24, .245, .245, .24, .235, .23, .20, .12]) * L, 20)[0])
         if s.colete:
-            v = tubo([qd + I @ V(0, .02 * math.sin(i / 8 * 3), .10 + .44 * i / 8) for i in range(9)], np.array([.25, .258, .262, .262, .258, .252, .245, .22, .15]) * L, 20)[0]
+            v = tubo([qd + I @ V(0, .02 * math.sin(i / 8 * 3), .10 + (tl - .12) * i / 8) for i in range(9)], np.array([.25, .258, .262, .262, .258, .252, .245, .22, .15]) * L, 20)[0]
             loc = (v - qd) @ I; f = loc[:, 1] < -.05; ab2 = np.abs(loc[:, 0]) < .10 * L; v = v - (np.where(f & ab2, .06, 0)[:, None] * (I @ V(0, -1, 0))); poe("colete", v)
         for n in ("cordao", "estampa"):  # colados na frente do tronco, na curva dele
             if n in s.pc:
-                v = s.pc[n][1].copy(); r = np.interp(v[:, 2], [.15, .42, .50, .56], [.247, .240, .225, .20]) * L + (.022 if n == "cordao" else .006); v[:, 1] += -np.sqrt(np.maximum(r * r - v[:, 0] ** 2, 0)); v[:, 2] += resp * .6; poe(n, v @ I.T + qd)
+                v = s.pc[n][1].copy(); r = np.interp(v[:, 2], [.15, .42, .50, .56], [.247, .240, .225, .20]); v[:, 2] *= e56; r = r * L + (.022 if n == "cordao" else .006); v[:, 1] += -np.sqrt(np.maximum(r * r - v[:, 0] ** 2, 0)); v[:, 2] += resp * .6; poe(n, v @ I.T + qd)
         if "barra" in s.pc: poe("barra", (s.pc["barra"][1] * V(L, L, 1)) @ I.T + qd + V(0, 0, .13))
         if "capuzc" in s.pc: poe("capuzc", (s.pc["capuzc"][1] * V(L, L, 1)) @ I.T + pesc)
         for n in ("cinto", "fivela"):
             if n in s.pc: v = s.pc[n][1] * V(L, L, 1); poe(n, v @ I.T + qd + V(0, 0, .03))
-        if "saia" in s.pc: v = s.pc["saia"][1].copy(); v[:, 0] += .05 * np.clip(-v[:, 2], 0, 1) * math.sin(t * 3 + passo); poe("saia", v * V(L, L, 1) + qd)
+        if "saia" in s.pc: v = s.pc["saia"][1].copy(); v[:, 2] *= hz / .60; v[:, 0] += .05 * np.clip(-v[:, 2], 0, 1) * math.sin(t * 3 + passo); poe("saia", v * V(L, L, 1) + qd)
         if "gola" in s.pc: poe("gola", s.pc["gola"][1] @ I.T + pesc)
-        fala_m = .05 * ab
+        fala_m = 0. if EST.get("segura") else .05 * ab
         for i, (lt, l) in enumerate((("d", 1), ("e", -1))):
-            m = M[i]; om = ombro((l * .20 * L, 0, .46)); balan = .22 * anda * math.sin(passo) * l
-            hm = V(l * m[0], -m[1] + balan, m[2] - .60 + hz + resp + fala_m * math.sin(t * 11 + i * 2)); hm[1] += -inc * .3
-            d = np.linalg.norm(hm - om); folga = math.sqrt(max(0, .69**2 - d * d)) / 2
-            if d > .82: hm = om + (hm - om) * .82 / d
-            cot = (om + hm) / 2 + unit(V(l * .8, .35, -.5)) * folga; C = curva(om, cot, hm, 9); C[0] = om; dir = unit(C[-1] - C[-3])
-            poe("braco" + lt, tubo(C, np.linspace(.092, .080, 9))[0] if s.manga >= .9 else tubo(C[0] + (curva(om, cot, hm, 41)[:max(3, int(41 * s.manga))][np.linspace(0, max(2, int(41 * s.manga) - 1), 9).astype(int)] - C[0]), np.linspace(.095, .105, 9))[0])
-            poe("ante" + lt, tubo(C, np.linspace(.07, .062, 9))[0])
+            m = M[i]; om = ombro((l * .21 * L, 0, tl - .10)); kb = br / .62; balan = .22 * anda * math.sin(passo) * l
+            hm = om + V(l * (m[0] - .20), -m[1] + balan, m[2] - 1.06 + fala_m * math.sin(t * 11 + i * 2)) * kb  # a pose é medida a partir do ombro
+            d = np.linalg.norm(hm - om)
+            if d > br * .985: hm = om + (hm - om) * br * .985 / d; d = br * .985  # braço não estica
+            cot = (om + hm) / 2 + unit(V(l * .8, .35, -.5)) * math.sqrt(br * br - d * d) / 2; C = np.concatenate([om + (cot - om) * np.linspace(0, .78, 4)[:, None], [cot * .84 + (om + hm) * .08], cot + (hm - cot) * np.linspace(.22, 1, 4)[:, None]]); dir = unit(hm - cot)
+            poe("braco" + lt, tubo(C * 1., np.array([.088, .098, .106, .110, .110, .110, .112, .110, .086]) * s.gr)[0] if s.manga >= .9 else tubo(np.stack([np.interp(np.linspace(0, s.manga, 9), np.linspace(0, 1, 9), C[:, k]) for k in range(3)], -1), np.linspace(.092, .112, 9) * s.gr)[0])
+            poe("ante" + lt, tubo(C, np.linspace(.07, .058, 9) * s.gr)[0])
             zz = -dir; xx = unit(np.cross(W.T @ V(0, 0, 0) + V(0, 1, 0), zz)) if abs(zz[1]) < .9 else V(1, 0, 0); xx = unit(xx - zz * (xx @ zz)); yy = np.cross(zz, xx)
-            poe("mao" + lt, s._mao(lim(m[3], -1, 1.2), l)[0] @ np.stack([xx, yy, zz]) + hm + dir * .05)
+            poe("mao" + lt, s._mao(lim(m[3], -1, 1.2), l)[0] * .84 @ np.stack([xx, yy, zz]) + hm + dir * .05)
             f = math.sin(passo + (0 if l > 0 else math.pi)); lev = max(0, math.cos(passo + (0 if l > 0 else math.pi)))
-            pe = V(l * .125 * L, -.30 * anda * f, .14 * anda * lev) if not senta else V(l * .13, -.52, .02)
-            qu = qd + V(l * .115 * L, 0, .02); to = pe + V(0, .02, .13); d = np.linalg.norm(to - qu); jo = (qu + to) / 2 + V(l * .15, -1, .1) * math.sqrt(max(0, .52**2 - d * d)) / 2
+            pe = V(l * s.C["pe"] * L, -.30 * anda * f, .14 * anda * lev) if not senta else V(l * .13, -.52, .02)
+            qu = qd + V(l * .115 * L, 0, .02); to = pe + V(0, .02, .13); d = np.linalg.norm(to - qu); jo = (qu + to) / 2 + V(l * .15, -1, .1) * math.sqrt(max(0, (s.C["hz"] - .10) ** 2 - d * d)) / 2
             if senta: jo = V(l * .15, -.46, hz + .06)
-            poe("perna" + lt, tubo(curva(qu, jo, to, 9), np.linspace(.125, .098, 9))[0])
+            poe("perna" + lt, tubo(curva(qu, jo, to, 9), np.linspace(.128, .108, 9) * s.gr)[0])
             Rp = Rz(l * .25) @ Rx(-.5 * anda * max(0, -f) * (1 - lev))
             for n in ("pe", "sola", "cad"):
                 if n + lt in s.pc: poe(n + lt, s.pc[n + lt][1] @ Rp.T + pe)
         # cabeça: amassa e estica quando a emoção troca
-        am = 1 + .10 * math.exp(-dt * 9) * math.cos(dt * 24) * (dt < 1.2); E = np.diag([1 / math.sqrt(am), 1 / math.sqrt(am), am]) * s.cabk
-        H = Rz(olhar[0] * .9) @ Rx(-olhar[1] * .7 + e["cab"] + inc * .5 - .05 * ab) @ Ry(.05 * math.sin(t * 1.7 + s.sem) + .03 * ab * math.sin(t * 9)) @ E
+        am = 1 + .10 * math.exp(-dt * 9) * math.cos(dt * 24) * (dt < (.3 if EST.get("segura") else 1.2)); E = np.diag([1 / math.sqrt(am), 1 / math.sqrt(am), am]) * s.C["cab"]
+        H = Rz(olhar[0] * .9) @ Rx(-olhar[1] * .7 + e["cab"] + inc * .5 - .05 * ab) @ Ry(0. if EST.get("segura") else .05 * math.sin(t * 1.7 + s.sem) + .03 * ab * math.sin(t * 9)) @ E
         ch = pesc + I @ V(0, -.02, .02) + H @ V(0, 0, .50); s.centro_cabeca = mundo([ch])[0]
         for n in ("cabeca", "orelha", "cabelo", "chapeu", "fita", "bigode", "barba"):
             if n in s.pc: poe(n, s.pc[n][1] @ H.T + ch)

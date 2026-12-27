@@ -104,3 +104,27 @@ class Velocidade(_Efeito):
         for i in range(s.n):
             a = (i + sorte(i + q * 31)) * 2 * math.pi / s.n; r0 = .62 + .35 * sorte(i * 3 + q * 7); d = .006 + .012 * sorte(i + q); P = lambda r, g: (r * aw * 1.5 * math.cos(g), r * ah * 1.5 * math.sin(g)); v += [P(r0, a), P(1.3, a - d), P(1.3, a + d)]
         v = np.array(v); s.p.muda(_plano(c, v[:, 0], v[:, 1]))
+
+class Grito(_Efeito):
+    """Palavra que estoura na tela (KRASH, contagem, número de poder). x, y de -1 a 1; tam em fração da altura do quadro.
+    Medido no vídeo 2: entra em 3 quadros passando do ponto, segura 0,9 s com um risco de raios no começo e sai subindo."""
+    def __init__(s, txt, x, y, ini, dura=1., tam=.16, c="#ff5a4a", borda="#fff6ea", fundo="#3a1420", giro=.10, raios=True):
+        import os
+        super().__init__(ini, dura); s.x, s.y, s.t, s.g = x, y, tam, giro; s.cam = []
+        fonte = next((f for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf") if os.path.exists(f)), None)
+        def malha(off):
+            k = bpy.data.curves.new("g", "FONT"); k.body = txt; k.shear = .22; k.offset = off; k.align_x = "CENTER"; k.align_y = "CENTER"; k.resolution_u = 4; k.space_character = 1.06
+            if fonte: k.font = bpy.data.fonts.load(fonte, check_existing=True)
+            o = bpy.data.objects.new("g", k); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update(); m = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+            return np.array([q.co[:2] for q in m.vertices]), [list(p.vertices) for p in m.polygons]
+        for off, c2, dx, dy, z in ((.10, fundo, .05, -.07, .0), (.10, fundo, 0, 0, .001), (.055, borda, 0, 0, .002), (0., c, 0, 0, .003)):
+            v, f = malha(off); p = Peca((np.zeros((len(v), 3)), f), chapado(c2, 1.05), 0, liso=False, sombra=False); s.ps.append(p); s.cam.append((v + V(dx, dy), z))
+        s.larg = np.ptp(s.cam[0][0][:, 0]); s.r = Peca((np.zeros((60, 3)), [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(20)]), chapado(fundo), 0, liso=False, sombra=False) if raios else None
+        if s.r: s.ps.append(s.r)
+    def passo(s, u):
+        k = estala(u, 0, .12); fim = suave(u, s.dura - .13, s.dura); D = 1.2; H = D * _cam["alt"]; r = bpy.context.scene.render; asp = r.resolution_x / r.resolution_y
+        T = min(s.t, asp * .9 / s.larg) * H * max(k, .01) * (1 - .9 * fim); cx, cy = s.x * H * asp / 2, (s.y + .15 * fim) * H / 2; co, se = math.cos(s.g), math.sin(s.g); base = _cam["pos"] + _cam["f"] * D
+        for (v, z), p in zip(s.cam, s.ps): p.muda(_plano(base - _cam["f"] * z, cx + T * (v[:, 0] * co - v[:, 1] * se), cy + T * (v[:, 0] * se + v[:, 1] * co)))
+        if s.r:
+            s.r.mostra(u < .28); a = (np.arange(20) + .3) * 2 * math.pi / 20; q = min(1, u / .28); w, h = s.larg * .62, .85; pt = lambda rr, da: np.stack([cx + T * rr * w * np.cos(a + da), cy + T * rr * h * np.sin(a + da)], -1)
+            m = np.stack([pt(1.15 + .35 * q, 0), pt(1.9, -.02 * (1 - q)), pt(1.9, .02 * (1 - q))], 1).reshape(-1, 2); s.r.muda(_plano(base + _cam["f"] * .001, m[:, 0], m[:, 1]))

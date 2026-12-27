@@ -1,16 +1,19 @@
 """Motor: 3D pintado como desenho. Tudo é função do tempo t, então o mesmo t dá o mesmo quadro.
 Unidades: personagem tem ~2,2 de altura. x = direita, y = fundo, z = cima. A frente do personagem é -y."""
 import math
+import hashlib
 import bpy
 import numpy as np
 
 # ---------------------------------------------------------------- estilos
 # linha: cor do contorno; peso: espessura (fração da altura do quadro); cen: peso no cenário
-# sombra: quanto a sombra multiplica a cor; olho: tipo de olho desenhado; cabeca: tamanho da cabeça
+# sombra: quanto a sombra multiplica a cor; olho: tipo de olho desenhado
+# corpo: proporção padrão (ver CORPOS em personagem.py); tom: ângulo em que a luz vira sombra (maior = sombra em meia-lua fina)
+# segura: a pose troca de estalo e fica parada, só a boca mexe (54% dos quadros da referência são assim)
 ESTILOS = {
-    "ameixa":  dict(linha="#2b1230", peso=.0075, cen=.28, sombra=(.60, .45, .74), olho="branco", brilho=.0, cabeca=.86),
-    "roxo":    dict(linha="#4a3cc0", peso=.0070, cen=0,   sombra=(.80, .80, .93), olho="cheio", brilho=.0, cabeca=1.),
-    "pintado": dict(linha="#4a2430", peso=.0030, cen=.35, sombra=(.60, .50, .80), olho="iris", brilho=.22, cabeca=1.),
+    "ameixa":  dict(linha="#2b1230", peso=.0075, cen=.28, sombra=(.60, .45, .74), olho="branco", brilho=.0, corpo="cartum", tom=1.12),
+    "roxo":    dict(linha="#4a3cc0", peso=.0070, cen=0,   sombra=(.80, .80, .93), olho="cheio", brilho=.0, corpo="cartum", tom=1.12),
+    "pintado": dict(linha="#4a2430", peso=.0030, cen=.35, sombra=(.60, .50, .80), olho="iris", brilho=.22, corpo="jovem", tom=1.40, segura=True),
 }
 VERTICAL, FPS, VOZ, FALAS = True, 30, None, []
 EST, SOL, _mats, _pecas, _cam = {}, np.zeros(3), {}, [], {}  # mudam por dentro: os outros arquivos importam com *
@@ -45,14 +48,14 @@ def novo(estilo, sol=(-.55, -.85, .55), cor_sol="#fff1d6"):
     s.render.resolution_x, s.render.resolution_y = (1080, 1920) if VERTICAL else (1920, 1080)
     s.render.film_transparent = False
     luz = bpy.data.lights.new("sol", "SUN"); luz.angle = 0; luz.cycles.use_multiple_importance_sampling = False; luz.color = cor(cor_sol)
-    luz.energy = 2 * math.pi * (1 - math.cos(TOM[0] + TOM[1]))  # faz a parte iluminada sair na cor exata
+    TOM[0] = EST["tom"]; luz.energy = 2 * math.pi * (1 - math.cos(TOM[0] + TOM[1]))  # faz a parte iluminada sair na cor exata
     o = bpy.data.objects.new("sol", luz); s.collection.objects.link(o)
     from mathutils import Vector
     o.rotation_euler = Vector(SOL).to_track_quat("Z", "Y").to_euler()
     cam = bpy.data.cameras.new("cam"); cam.sensor_fit = "VERTICAL"; cam.sensor_height = 24; cam.clip_end = 2000
     s.camera = bpy.data.objects.new("cam", cam); s.collection.objects.link(s.camera)
     ceu("#7ec3f0", "#dff1fb")
-TOM = (1.12, .05)  # ângulo em que a luz vira sombra, e a maciez da borda
+TOM = [1.12, .05]  # ângulo em que a luz vira sombra, e a maciez da borda
 
 class Nos:
     """Atalho para montar material sem repetir 'nodes.new' cem vezes."""
@@ -169,7 +172,7 @@ class Peca:
             u = s.me.uv_layers.new(name="uv"); i = np.zeros(len(s.me.loops), int); s.me.loops.foreach_get("vertex_index", i)
             u.data.foreach_set("uv", np.asarray(uv, float)[i].ravel())
         s.o = bpy.data.objects.new("p", s.me); bpy.context.scene.collection.objects.link(s.o); s.o.visible_shadow = sombra
-        s.peso, s.casca = peso, None
+        s.peso, s.casca, s.h = peso, None, 0
         if peso and EST["peso"]:
             s.casca = bpy.data.objects.new("casca", s.me); bpy.context.scene.collection.objects.link(s.casca)
             s.casca.material_slots[0].link = "OBJECT"; s.casca.material_slots[0].material = _contorno(); s.casca.visible_shadow = False
@@ -177,12 +180,12 @@ class Peca:
         _pecas.append(s); s._centro(np.asarray(v, float))
     def _centro(s, v): s.centro = v.mean(0); s.raio = np.linalg.norm(v - s.centro, axis=1).max() if len(v) else 0
     def muda(s, v):
-        s.me.vertices.foreach_set("co", np.asarray(v, np.float32).ravel()); s.me.update(); s._centro(v)
+        v = np.asarray(v, np.float32); s.h = hash(v.tobytes()); s.me.vertices.foreach_set("co", v.ravel()); s.me.update(); s._centro(v)
     def mostra(s, sim):
         s.o.hide_render = not sim
         if s.casca: s.casca.hide_render = not sim
     def fac(s, f):
-        a = s.me.attributes.get("fac") or s.me.attributes.new("fac", "FLOAT", "POINT"); a.data.foreach_set("value", np.asarray(f, np.float32))
+        a = s.me.attributes.get("fac") or s.me.attributes.new("fac", "FLOAT", "POINT"); f = np.asarray(f, np.float32); s.hf = hash(f.tobytes()); a.data.foreach_set("value", f)
 
 def junta(ms):
     vs, fs, n = [], [], 0
@@ -239,11 +242,14 @@ def camera(pos, alvo, lente=35, giro=0., tremor=0., t=0.):
     _cam.update(pos=pos, f=f, x=x, y=y, alt=24 / lente)
 
 def fecha_quadro():
-    """Contorno com a mesma espessura na tela, perto ou longe. O render.py chama depois de quadro(t)."""
+    """Contorno com a mesma espessura na tela, perto ou longe. Devolve a assinatura do quadro: igual = não precisa render de novo."""
     for p in _pecas:
         if p.casca and not p.casca.hide_render:
             d = max(.3, (p.centro - _cam["pos"]) @ _cam["f"])
             p.inf.strength = min(EST["peso"] * p.peso * d * _cam["alt"], p.raio * .25)
+    est = [(p.h, getattr(p, "hf", 0), p.o.hide_render) for p in _pecas] + [_cam["pos"].tobytes(), _cam["f"].tobytes(), _cam["x"].tobytes(), _cam["alt"]]
+    est += [(o.hide_render, o.data.energy, tuple(o.location)) for o in bpy.context.scene.objects if o.type == "LIGHT"] + [tuple(m.node_tree.nodes[m["rgb"]].outputs[0].default_value) for m in bpy.data.materials if "rgb" in m]
+    return hashlib.md5(repr(est).encode()).hexdigest()
 
 # ---------------------------------------------------------------- fala
 def falando(t): return next((f for f in FALAS if f["ini"] <= t < f["fim"]), None)

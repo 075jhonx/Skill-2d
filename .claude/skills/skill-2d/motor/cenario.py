@@ -175,3 +175,28 @@ def luz_de_janela(alvo, vaos=3, vao=1.5, tapa=2.2, comp=14., giro=.5):
     p = vao + tapa
     for i in range(-vaos // 2, vaos // 2 + 2): mancha(alvo, comp, tapa, giro, dy=(i - .5) * p, longe=16)
     for s in (-1, 1): mancha(alvo, comp * 3, 30, giro, dy=s * ((vaos / 2 + 1) * p + 14), longe=16)
+
+# ---------------------------------------------------------------- fundo pintado (vídeo 1: cenário é uma pintura parada, só a frente é 3D)
+class Fundo:
+    """Pintura atrás de tudo, presa à câmera. zoom, dx e dy escolhem o recorte; borra desfoca (use em close). Chame .anima() depois de camera(...)."""
+    def __init__(s, img, zoom=1., dx=0., dy=0., borra=0.):
+        import os, subprocess, tempfile
+        if not os.path.exists(img): raise FileNotFoundError(f"fundo não encontrado: {img}")
+        if borra:
+            d = os.path.join(tempfile.mkdtemp(), "f.png"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", img, "-vf", f"gblur={borra}", d], check=True); img = d
+        i = bpy.data.images.load(os.path.abspath(img)); s.asp = i.size[0] / i.size[1]; s.z, s.dx, s.dy = zoom, dx, dy
+        m = bpy.data.materials.new("fundo"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree); N("OutputMaterial", ent={0: N("Emission", ent={0: N("TexImage", image=i)})})
+        s.p = Peca((np.zeros((4, 3)), [[0, 1, 2, 3]]), m, 0, liso=False, uv=[(0, 0), (1, 0), (1, 1), (0, 1)], sombra=False)
+    def anima(s):
+        from kit import _cam
+        r = bpy.context.scene.render; q = r.resolution_x / r.resolution_y; D = 300.; H = D * _cam["alt"] * max(1., q / s.asp) * s.z; W = H * s.asp; c = _cam["pos"] + _cam["f"] * D + _cam["x"] * s.dx * W + _cam["y"] * s.dy * H
+        s.p.muda(np.array([c + _cam["x"] * a * W / 2 + _cam["y"] * b * H / 2 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
+class SombraChao:
+    """Mancha escura e macia nos pés: prende o personagem no chão pintado, que não recebe sombra de verdade."""
+    def __init__(s, c="#241a3c", forca=.6):
+        k = ("sombrachao", c); from kit import _mats
+        if k not in _mats:
+            m = bpy.data.materials.new("sc"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree); N("OutputMaterial", ent={0: N("MixShader", ent={0: N("Attribute", "Fac", attribute_name="fac"), 1: N("BsdfTransparent"), 2: N("Emission", ent={0: cor(c)})})}); _mats[k] = m
+        s.p = Peca((np.zeros((49, 3)), [[i, (i + 1) % 24, 24 + (i + 1) % 24, 24 + i] for i in range(24)] + [[24 + i, 24 + (i + 1) % 24, 48] for i in range(24)]), _mats[k], 0, sombra=False); s.p.fac(np.r_[np.zeros(24), np.full(25, forca)])
+    def anima(s, x, y, rx=.55, ry=.24, z=.01):
+        a = np.arange(24) * math.pi / 12; e = lambda k: np.stack([x + rx * k * np.cos(a), y + ry * k * np.sin(a), np.full(24, z)], -1); s.p.muda(np.concatenate([e(1.), e(.55), [[x, y, z]]]))
