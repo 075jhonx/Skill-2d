@@ -24,7 +24,7 @@ POSES = {
     "abre": ((.74, .28, 1.02, 1.),) * 2, "cruza": ((-.06, .36, .98, .3), (-.06, .40, .88, .3)),
     "medo": ((.17, .52, 1.12, .7),) * 2, "aponta": ((.30, .76, 1.18, -1.), (.31, .05, .49, .3)),
     "soco": ((.06, .86, 1.46, 0.), (.40, -.1, .92, 0.)), "guarda": ((.24, .50, 1.06, 0.), (.20, .56, 1.02, 0.)),
-    "acena": ((.72, .16, 1.55, 1.), (.31, .05, .49, .3)),
+    "pesca": ((.20, .42, .78, .1), (.10, .40, .74, .1)), "acena": ((.72, .16, 1.55, 1.), (.31, .05, .49, .3)),
 }
 # proporções medidas nos vídeos, para uma altura de 2,24. cab: escala da cabeça; hz: altura do quadril; tl: tronco; br: ombro ao pulso
 CORPOS = {
@@ -51,7 +51,7 @@ class Personagem:
         forma: raios da cabeça; bochecha: 0 é bola; 1 é crânio com têmpora, maçã, queixo, nuca e nariz; rosto: ajustes de cx, w, h, by (olho), pr (íris), my (boca), sz (sobrancelha).
         avental: cor do avental de couro; pedra: cor da pedra pendurada no pescoço."""
         s.nome, s.tam, s.largo, s.detalhe, s.cap = nome, tam, largo, detalhe, capa
-        s.sem = sum(map(ord, nome)); s.tem = {}
+        s.sem = sum(map(ord, nome)); s.tem, s.mao_em = {}, {}  # mao_em: onde cada mão está, para prender objeto
         s.R = V(*forma); s.C = CORPOS[corpo or EST["corpo"]]; est = tipo_olho or EST["olho"]
         s.boch = bochecha; s.f = rosto or {}; s.gr = grosso; s.tpele = tinta(pele, unico=True, brilho=0, tons=True); s.cpele = V(*cor(pele))
         T = lambda c, **k: tinta(c, brilho=0, tons=True, **k); Tp = lambda c: tinta(c, "pano", brilho=0, tons=True) if detalhe else T(c)
@@ -361,7 +361,7 @@ class Personagem:
             else: poe("braco" + lt, tubo(C * 1., np.array([.088, .098, .106, .110, .110, .110, .112, .110, .086]) * s.gr)[0] if s.manga >= .9 else tubo(np.stack([np.interp(np.linspace(0, s.manga, 9), np.linspace(0, 1, 9), C[:, k]) for k in range(3)], -1), np.linspace(.092, .112, 9) * s.gr)[0])
             poe("ante" + lt, tubo(C if not (s.esc and s.manga >= .9) else hm + (C - hm) * .12, np.linspace(.07, .058, 9) * s.gr)[0])
             zz = -dir; xx = unit(np.cross(W.T @ V(0, 0, 0) + V(0, 1, 0), zz)) if abs(zz[1]) < .9 else V(1, 0, 0); xx = unit(xx - zz * (xx @ zz)); yy = np.cross(zz, xx)
-            RM, pm = np.stack([xx, yy, zz]), hm + dir * .055
+            RM, pm = np.stack([xx, yy, zz]), hm + dir * .055; s.mao_em[lt] = mundo([pm - zz * .06])[0]
             if s.esc:
                 jt = "aponta" if m[3] < -.5 else "punho" if m[3] < .2 else "solta" if m[3] < .7 else "aberta"
                 for q in ("aberta", "solta", "punho", "aponta"): s.pc["mao" + lt + q][0].mostra(q == jt)

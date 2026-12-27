@@ -24,6 +24,10 @@ def desenha(a, quadros, nome):
     kit, m = carrega(a); r = bpy.context.scene.render
     r.threads_mode = "FIXED"; r.threads = a.fios
     r.image_settings.file_format = "PNG"; r.image_settings.compression = 15
+    if a.gpu:  # placa NVIDIA; cada processo já enxerga só a dele
+        p = bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type = "CUDA"; p.get_devices()
+        for d in p.devices: d.use = d.type == "CUDA"
+        assert any(d.use for d in p.devices), "nenhuma GPU CUDA encontrada"; bpy.context.scene.cycles.device = "GPU"
     if a.rapido: r.resolution_percentage = 50; bpy.context.scene.cycles.samples = 4
     for i, t in quadros:
         m.quadro(t); u = f"{os.path.dirname(nome(i))}/u_{kit.fecha_quadro()}.png"
@@ -60,7 +64,7 @@ def acabamento(m, de):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__); p.add_argument("cena"); p.add_argument("saida")
-    for o in ("longo", "rapido"): p.add_argument("--" + o, action="store_true")
+    for o in ("longo", "rapido", "gpu"): p.add_argument("--" + o, action="store_true")
     for o in ("audio", "voz", "_parte", "_pasta"): p.add_argument("--" + o)
     p.add_argument("--fps", type=int, default=30); p.add_argument("--de", type=float, default=0); p.add_argument("--ate", type=float); p.add_argument("--foto", type=float)
     p.add_argument("--fios", type=int, default=os.cpu_count()); a = p.parse_args()
@@ -76,9 +80,9 @@ def main():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{d}/f.png", "-filter_complex", acabamento(m, a.foto), "-frames:v", "1", a.saida], check=True); return
         ate = min(a.ate or m.DURACAO, m.DURACAO); tot = round((ate - a.de) * a.fps)
         if tot <= 0: sys.exit("trecho vazio: confira --de, --ate e DURACAO")
-        n = min(os.cpu_count(), -(-tot // a.fps)); base = [sys.executable, os.path.abspath(__file__), a.cena, a.saida, "--fps", str(a.fps), "--de", str(a.de), "--fios", "1", "--_pasta", d]
-        base += ["--longo"] * a.longo + ["--rapido"] * a.rapido + (["--audio", a.audio] if a.audio else []) + (["--voz", a.voz] if a.voz else [])
-        ps = [subprocess.Popen(base + ["--_parte", f"{i}/{n}/{tot}"], stdout=subprocess.DEVNULL) for i in range(n)]
+        placas = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.count("GPU ") if a.gpu else 0; n = min(placas or os.cpu_count(), -(-tot // a.fps)); base = [sys.executable, os.path.abspath(__file__), a.cena, a.saida, "--fps", str(a.fps), "--de", str(a.de), "--fios", "1", "--_pasta", d]
+        base += ["--longo"] * a.longo + ["--rapido"] * a.rapido + ["--gpu"] * a.gpu + (["--audio", a.audio] if a.audio else []) + (["--voz", a.voz] if a.voz else [])
+        ps = [subprocess.Popen(base + ["--_parte", f"{i}/{n}/{tot}"], stdout=subprocess.DEVNULL, env={**os.environ, **({"CUDA_VISIBLE_DEVICES": str(i)} if a.gpu else {})}) for i in range(n)]
         if any([q.wait() for q in ps]): sys.exit("erro na cena: veja a mensagem acima")
         legenda(m, a, f"{d}/l.ass", w, h)
         esc = f"{d}/l.ass".replace("\\", "/").replace(":", "\\:").replace("'", "\\'")

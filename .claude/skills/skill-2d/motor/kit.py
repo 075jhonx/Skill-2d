@@ -37,14 +37,14 @@ CONTRALUZ = (.20, .40, .90)  # sol atrás do personagem: topo da cabeça creme, 
 def novo(estilo, sol=(-.55, -.85, .55), cor_sol="#fff1d6"):
     """Zera o Blender e escolhe o estilo. sol: direção de onde a luz vem."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    _mats.clear(); _pecas.clear()
+    _mats.clear(); _pecas.clear(); ESTADO.clear()
     EST.clear(); EST.update(ESTILOS[estilo]); SOL[:] = unit(V(*sol)); NEVOA["max"] = 0.
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     c = s.cycles
     c.light_sampling_threshold = 0; c.samples, c.use_adaptive_sampling, c.use_denoising = 16, True, False
     c.adaptive_threshold, c.adaptive_min_samples, c.use_light_tree = .1, 2, False; s.render.use_persistent_data = True
-    c.max_bounces = 0; c.transparent_max_bounces = 40; c.caustics_reflective = c.caustics_refractive = False
+    c.max_bounces = c.glossy_bounces = 1; c.diffuse_bounces = c.transmission_bounces = 0; c.transparent_max_bounces = 40; c.caustics_reflective = c.caustics_refractive = False
     s.view_settings.view_transform = "Standard"
     s.render.resolution_x, s.render.resolution_y = (1080, 1920) if VERTICAL else (1920, 1080)
     s.render.film_transparent = False
@@ -283,7 +283,7 @@ def fecha_quadro():
             d = max(.3, (p.centro - _cam["pos"]) @ _cam["f"])
             p.inf.strength = min(EST["peso"] * p.peso * d * _cam["alt"], p.raio * .25)
     est = [(p.h, getattr(p, "hf", 0), p.o.hide_render) for p in _pecas] + [_cam["pos"].tobytes(), _cam["f"].tobytes(), _cam["x"].tobytes(), _cam["alt"]]
-    est += [(o.hide_render, o.data.energy, tuple(o.location)) for o in bpy.context.scene.objects if o.type == "LIGHT"] + [tuple(m.node_tree.nodes[m["rgb"]].outputs[0].default_value) for m in bpy.data.materials if "rgb" in m]
+    est += [sorted(ESTADO.items())] + [(o.hide_render, o.data.energy, tuple(o.location)) for o in bpy.context.scene.objects if o.type == "LIGHT"] + [tuple(m.node_tree.nodes[m["rgb"]].outputs[0].default_value) for m in bpy.data.materials if "rgb" in m]
     return hashlib.md5(repr(est).encode()).hexdigest()
 
 # ---------------------------------------------------------------- fala
@@ -295,18 +295,32 @@ def boca(quem, t):
     i = round(t * FPS); return VOZ[i] if i < len(VOZ) else 0.
 
 # ---------------------------------------------------------------- céu
-def ceu(alto, baixo, nuvem=None, nuvem_sombra="#b9c3e0", quanto=.5):
-    """Céu em degradê, com nuvens pintadas se 'nuvem' tiver cor. quanto: 0 limpo, 1 fechado."""
-    w = bpy.context.scene.world or bpy.data.worlds.new("w"); bpy.context.scene.world = w
-    w.use_nodes = True; N = Nos(w.node_tree)
+def _cor_ceu(N, alto, baixo, nuvem=None, nuvem_sombra="#b9c3e0", quanto=.5, esc=1.):
     d = N("TexCoord", "Generated"); N("SeparateXYZ", ent={0: d}); x, y, z = N.n.outputs
     c = N.rampa(N("MapRange", ent={0: z, 1: 0., 2: .32}), [(0, baixo), (1, alto)])
     if nuvem:
-        p = N("CombineXYZ", ent={0: x, 1: y, 2: N.conta("MULTIPLY", z, 1.7)})
-        n = N("TexNoise", ent={"Vector": p, "Scale": 2.7, "Detail": 7., "Roughness": .50, "Distortion": .1})
-        n2 = N("TexNoise", ent={"Vector": N("VectorMath", operation="ADD", ent={0: p, 1: (-.02, 0., .06)}), "Scale": 2.7, "Detail": 5., "Roughness": .5, "Distortion": .1})
+        p = N("CombineXYZ", ent={0: x, 1: y, 2: N.conta("MULTIPLY", z, 1.7)}); k = 2.7 * esc
+        n = N("TexNoise", ent={"Vector": p, "Scale": k, "Detail": 7., "Roughness": .50, "Distortion": .1})
+        n2 = N("TexNoise", ent={"Vector": N("VectorMath", operation="ADD", ent={0: p, 1: (-.02, 0., .06)}), "Scale": k, "Detail": 5., "Roughness": .5, "Distortion": .1})
         a = .66 - quanto * .3
         luz = N.mistura(N("MapRange", ent={0: N.conta("SUBTRACT", n2, n), 1: -.03, 2: .035}), nuvem, nuvem_sombra)
         c = N.mistura(N("MapRange", ent={0: n, 1: a, 2: a + .035}), c, luz)
-    N("OutputWorld", ent={0: N("Background", ent={0: c})})
-    w.cycles.sampling_method = "NONE"
+    return c
+def _mundo():
+    w = bpy.context.scene.world or bpy.data.worlds.new("w"); bpy.context.scene.world = w; w.use_nodes = True; w.cycles.sampling_method = "NONE"; return Nos(w.node_tree)
+def ceu(alto, baixo, nuvem=None, nuvem_sombra="#b9c3e0", quanto=.5, esc=1.):
+    """Céu em degradê, com nuvens pintadas se 'nuvem' tiver cor. quanto: 0 limpo, 1 fechado. esc maior = nuvem menor."""
+    N = _mundo(); N("OutputWorld", ent={0: N("Background", ent={0: _cor_ceu(N, alto, baixo, nuvem, nuvem_sombra, quanto, esc)})})
+def ceu_abre(antes, depois, borda="#fff3c8"):
+    """Dois céus (dicts com os argumentos de ceu): um buraco abre no primeiro e mostra o segundo.
+    Devolve f(direcao, abertura em radianos, clarao de 0 a 1), para chamar a cada quadro."""
+    N = _mundo(); A, B = _cor_ceu(N, **antes), _cor_ceu(N, **depois); d = N("TexCoord", "Generated")
+    dir_ = N("CombineXYZ"); nd = N.n; lado = N("VectorMath", "Value", operation="DOT_PRODUCT", ent={0: d, 1: dir_}); ang = N.conta("ARCCOSINE", N("Clamp", ent={0: lado, 1: -1., 2: 1.}))
+    ang = N.conta("ADD", ang, N.conta("MULTIPLY", N.conta("SUBTRACT", N("TexNoise", ent={"Vector": d, "Scale": 6., "Detail": 4.}), .5), .35)); r = N("Value"); nr = N.n; f = N("Value"); nf = N.n
+    k = N.conta("SUBTRACT", ang, r); c = N.mistura(N("MapRange", ent={0: k, 1: -.05, 2: .02}), B, A); aro = N.conta("MULTIPLY", N("MapRange", ent={0: N.conta("ABSOLUTE", k), 1: .10, 2: .0}), N("MapRange", ent={0: r, 1: .02, 2: .10}))
+    c = N.mistura(aro, c, borda); c = N.mistura(N.conta("MULTIPLY", f, .75), c, "#cfe4ff"); N("OutputWorld", ent={0: N("Background", ent={0: c})})
+    def muda(direcao, abre, clarao=0.):
+        for i, v in enumerate(unit(V(*direcao))): nd.inputs[i].default_value = float(v)
+        nr.outputs[0].default_value = float(abre) - .25; nf.outputs[0].default_value = float(clarao); ESTADO["ceu"] = (tuple(direcao), round(abre, 4), round(clarao, 4))
+    return muda
+ESTADO = {}  # o que muda sem ser malha, luz ou câmera entra aqui, para fecha_quadro() saber que o quadro mudou
