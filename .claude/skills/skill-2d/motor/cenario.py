@@ -194,9 +194,6 @@ class Fundo:
 class SombraChao:
     """Mancha escura e macia nos pés: prende o personagem no chão pintado, que não recebe sombra de verdade."""
     def __init__(s, c="#241a3c", forca=.6):
-        k = ("sombrachao", c); from kit import _mats
-        if k not in _mats:
-            m = bpy.data.materials.new("sc"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree); N("OutputMaterial", ent={0: N("MixShader", ent={0: N("Attribute", "Fac", attribute_name="fac"), 1: N("BsdfTransparent"), 2: N("Emission", ent={0: cor(c)})})}); _mats[k] = m
-        s.p = Peca((np.zeros((49, 3)), [[i, (i + 1) % 24, 24 + (i + 1) % 24, 24 + i] for i in range(24)] + [[24 + i, 24 + (i + 1) % 24, 48] for i in range(24)]), _mats[k], 0, sombra=False); s.p.fac(np.r_[np.zeros(24), np.full(25, forca)])
+        s.p = Peca((np.zeros((49, 3)), [[i, (i + 1) % 24, 24 + (i + 1) % 24, 24 + i] for i in range(24)] + [[24 + i, 24 + (i + 1) % 24, 48] for i in range(24)]), macio(c), 0, sombra=False); s.p.fac(np.r_[np.zeros(24), np.full(25, forca)])
     def anima(s, x, y, rx=.55, ry=.24, z=.01):
         a = np.arange(24) * math.pi / 12; e = lambda k: np.stack([x + rx * k * np.cos(a), y + ry * k * np.sin(a), np.full(24, z)], -1); s.p.muda(np.concatenate([e(1.), e(.55), [[x, y, z]]]))

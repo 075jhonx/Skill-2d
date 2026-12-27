@@ -13,7 +13,7 @@ import numpy as np
 ESTILOS = {
     "ameixa":  dict(linha="#2b1230", peso=.0075, cen=.28, sombra=(.60, .45, .74), olho="branco", brilho=.0, corpo="cartum", tom=1.12),
     "roxo":    dict(linha="#4a3cc0", peso=.0070, cen=0,   sombra=(.80, .80, .93), olho="cheio", brilho=.0, corpo="cartum", tom=1.12),
-    "pintado": dict(linha="#4a2430", peso=.0030, cen=.35, sombra=(.60, .50, .80), olho="iris", brilho=.22, corpo="jovem", tom=1.40, segura=True),
+    "pintado": dict(linha="#4a2430", peso=.0030, cen=.35, sombra=(.60, .57, .90), olho="iris", brilho=.22, corpo="jovem", tom=1.40, segura=True),
 }
 VERTICAL, FPS, VOZ, FALAS = True, 30, None, []
 EST, SOL, _mats, _pecas, _cam = {}, np.zeros(3), {}, [], {}  # mudam por dentro: os outros arquivos importam com *
@@ -33,6 +33,7 @@ def Rz(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 
 def unit(v): return v / (np.linalg.norm(v) + 1e-9)
 
 # ---------------------------------------------------------------- começo da cena
+CONTRALUZ = (.20, .40, .90)  # sol atrás do personagem: topo da cabeça creme, rosto lilás. novo(..., sol=CONTRALUZ)
 def novo(estilo, sol=(-.55, -.85, .55), cor_sol="#fff1d6"):
     """Zera o Blender e escolhe o estilo. sol: direção de onde a luz vem."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -41,7 +42,7 @@ def novo(estilo, sol=(-.55, -.85, .55), cor_sol="#fff1d6"):
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     c = s.cycles
-    c.light_sampling_threshold = 0; c.samples, c.use_adaptive_sampling, c.use_denoising = 6, True, False
+    c.light_sampling_threshold = 0; c.samples, c.use_adaptive_sampling, c.use_denoising = 16, True, False
     c.adaptive_threshold, c.adaptive_min_samples, c.use_light_tree = .1, 2, False; s.render.use_persistent_data = True
     c.max_bounces = 0; c.transparent_max_bounces = 40; c.caustics_reflective = c.caustics_refractive = False
     s.view_settings.view_transform = "Standard"
@@ -86,14 +87,15 @@ class Nos:
 NEVOA = dict(cor="#ffffff", de=1e4, ate=2e4, max=0.)
 def nevoa(c, de, ate, maximo=.8): NEVOA.update(cor=c, de=de, ate=ate, max=maximo)  # chame antes de criar o cenário
 
-def tinta(c, padrao="lisa", c2=None, esc=1., brilho=None, unico=False, eixo="xz"):
+def tinta(c, padrao="lisa", c2=None, esc=1., brilho=None, unico=False, eixo="xz", tons=False):
     """Material de desenho: 2 tons, com sombra colorida.
-    padrao: lisa | pincel | piso | tijolo | telha | madeira | marmore | listra. eixo: plano do desenho (xy, xz, yz ou uv)."""
-    chave = (c, padrao, c2, esc, brilho, eixo, tuple(NEVOA.values()))
+    padrao: lisa | pincel | piso | tijolo | telha | madeira | marmore | listra | pano (só com uv: borda da sombra irregular).
+    tons: três tons e borda clara, para personagem. eixo: plano do desenho (xy, xz, yz ou uv)."""
+    chave = (c, padrao, c2, esc, brilho, eixo, tons, tuple(NEVOA.values()))
     if not unico and chave in _mats: return _mats[chave]
     m = bpy.data.materials.new("tinta"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree)
     base = N("RGB"); rgb = N.n; rgb.outputs[0].default_value = (*cor(c), 1)
-    if padrao != "lisa":
+    if padrao not in ("lisa", "pano"):
         pos = N("TexCoord", "UV") if eixo == "uv" else N("NewGeometry", "Position")
         N("SeparateXYZ", ent={0: pos}); se = N.n.outputs
         i = {"xy": (0, 1, 2), "xz": (0, 2, 1), "yz": (1, 2, 0), "uv": (0, 1, 2)}[eixo]
@@ -114,12 +116,25 @@ def tinta(c, padrao="lisa", c2=None, esc=1., brilho=None, unico=False, eixo="xz"
             passo = {"madeira": (.12, .2), "marmore": (.0, .025), "listra": (.49, .51)}[padrao]
             base = N.mistura(N("MapRange", ent={0: onda, 1: passo[0], 2: passo[1]}), forte, base)
         base = N.mistura(.55, base, manchas, "MULTIPLY")
+    if tons:
+        lado = N("VectorMath", "Value", operation="DOT_PRODUCT", ent={0: N("NewGeometry", "Normal"), 1: tuple(SOL)})
+        base = N.mistura(N("MapRange", ent={0: lado, 1: .56, 2: .50}), base, N.mistura(1., base, "#f6e6ea", "MULTIPLY"))
     escura = N.mistura(1., base, EST["sombra"], "MULTIPLY")
+    if tons:  # o chão claro rebate no queixo e por baixo da roupa
+        reb = N("VectorMath", "Value", operation="DOT_PRODUCT", ent={0: N("NewGeometry", "Normal"), 1: (0., -.62, -.78)})
+        escura = N.mistura(N.conta("MULTIPLY", N("MapRange", interpolation_type="SMOOTHSTEP", ent={0: reb, 1: .58, 2: .80}), .62), escura, N.mistura(1., base, "#ebe2e0", "MULTIPLY"))
     clara = N.mistura(1., base, escura, "SUBTRACT")
+    rugas = {"Normal": N("Bump", ent={"Height": N("TexNoise", ent={"Vector": N("TexCoord", "UV"), "Scale": 16. / esc, "Detail": 3.}), "Strength": .55, "Distance": .02})} if padrao == "pano" else {}
     s = N("AddShader", ent={0: N("Emission", ent={0: escura}),
-                            1: N("BsdfToon", ent={"Color": clara, "Size": TOM[0] / (math.pi / 2), "Smooth": TOM[1] / (math.pi / 2)})})
+                            1: N("BsdfToon", ent={"Color": clara, "Size": TOM[0] / (math.pi / 2), "Smooth": TOM[1] / (math.pi / 2), **rugas})})
+    if tons:  # faixa rosada na virada da sombra
+        faixa = N.mistura(1., base, tuple(.26 * k * (1 - math.cos(TOM[0] + .13)) / (1 - math.cos(TOM[0] + TOM[1])) for k in (1., .10, .22)), "MULTIPLY")
+        s = N("AddShader", ent={0: s, 1: N("BsdfToon", ent={"Color": faixa, "Size": (TOM[0] + .06) / (math.pi / 2), "Smooth": .07 / (math.pi / 2), **rugas})})
     b = EST["brilho"] if brilho is None else brilho
     if b: s = N("AddShader", ent={0: s, 1: N("BsdfToon", component="GLOSSY", ent={"Color": (b * .12,) * 3, "Size": .16, "Smooth": .06})})
+    if tons:
+        borda = N.conta("MULTIPLY", N("MapRange", ent={0: N("LayerWeight", 1, ent={0: .5}), 1: .80, 2: .86}), N("MapRange", ent={0: lado, 1: .05, 2: .30}))
+        s = N("AddShader", ent={0: s, 1: N("Emission", ent={0: (1., .93, .84), 1: N.conta("MULTIPLY", borda, .30)})})
     if NEVOA["max"]:
         N("CameraData"); f = N("MapRange", ent={0: N.n.outputs["View Distance"], 1: NEVOA["de"], 2: NEVOA["ate"], 3: 0., 4: NEVOA["max"]})
         s = N("MixShader", ent={0: f, 1: s, 2: N("Emission", ent={0: cor(NEVOA["cor"])})})
@@ -134,6 +149,26 @@ def chapado(c, forca=1.):
     if k not in _mats:
         m = bpy.data.materials.new("chapado"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree)
         N("OutputMaterial", ent={0: N("Emission", ent={0: cor(c), 1: float(forca)})}); _mats[k] = m
+    return _mats[k]
+
+def macio(c):
+    """Cor que se desfaz: a opacidade vem do atributo 'fac' de cada vértice."""
+    k = ("macio", c)
+    if k not in _mats:
+        m = bpy.data.materials.new("macio"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree)
+        N("OutputMaterial", ent={0: N("MixShader", ent={0: N("Attribute", "Fac", attribute_name="fac"), 1: N("BsdfTransparent"), 2: N("Emission", ent={0: cor(c)})})}); _mats[k] = m
+    return _mats[k]
+
+def iris(alto, baixo):
+    """Íris pintada: escura em cima, clara embaixo, com raios, aro e pupila. Os atributos ix e iy vão de -1 a 1."""
+    k = ("iris", alto, baixo)
+    if k not in _mats:
+        m = bpy.data.materials.new("iris"); m.use_nodes = True; m.cycles.emission_sampling = "NONE"; N = Nos(m.node_tree); x, y = N("Attribute", "Fac", attribute_name="ix"), N("Attribute", "Fac", attribute_name="iy")
+        r = N.conta("SQRT", N.conta("ADD", N.conta("MULTIPLY", x, x), N.conta("MULTIPLY", y, y))); f = lambda v, a, b: N("MapRange", interpolation_type="SMOOTHSTEP", ent={0: v, 1: a, 2: b})
+        ang = N.conta("ARCTAN2", x, y); raio = f(N("TexNoise", ent={"Vector": N("CombineXYZ", ent={0: N.conta("MULTIPLY", ang, 5.), 1: N.conta("MULTIPLY", r, .6)}), "Scale": 2.2, "Detail": 2.}), .50, .62)
+        c = N.mistura(f(y, .30, -.70), alto, baixo); c = N.mistura(N.conta("MULTIPLY", raio, N.conta("MULTIPLY", f(y, .35, -.5), .65)), c, tuple(min(1, q * 1.25 + .12) for q in cor(baixo)))
+        c = N.mistura(N.conta("MULTIPLY", f(y, .10, .80), .75), c, tuple(q * .12 for q in cor(alto))); c = N.mistura(N.conta("MULTIPLY", f(r, .80, .95), .85), c, tuple(q * .15 for q in cor(alto)))
+        c = N.mistura(f(r, .50, .40), c, N.mistura(f(y, .1, -.45), "#120a10", tuple(q * .30 for q in cor(alto)))); N("OutputMaterial", ent={0: N("Emission", ent={0: c})}); _mats[k] = m
     return _mats[k]
 
 def fogo():
@@ -184,8 +219,8 @@ class Peca:
     def mostra(s, sim):
         s.o.hide_render = not sim
         if s.casca: s.casca.hide_render = not sim
-    def fac(s, f):
-        a = s.me.attributes.get("fac") or s.me.attributes.new("fac", "FLOAT", "POINT"); f = np.asarray(f, np.float32); s.hf = hash(f.tobytes()); a.data.foreach_set("value", f)
+    def fac(s, f, nome="fac"):
+        a = s.me.attributes.get(nome) or s.me.attributes.new(nome, "FLOAT", "POINT"); f = np.asarray(f, np.float32); s.hf = hash(f.tobytes()); a.data.foreach_set("value", f)
 
 def junta(ms):
     vs, fs, n = [], [], 0
