@@ -134,8 +134,7 @@ class Personagem:
     def _texto(s, txt):
         """Texto em malha, centrado no peito. O "?" tem desenho próprio: grosso, com ponto quadrado."""
         if txt == "?":
-            a = np.linspace(3.3, -.75, 16); c = np.r_[[[.068 * math.cos(q), .385 + .062 * math.sin(q)] for q in a], [[.004, .315], [0, .285]]]; T = np.gradient(c, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; n = np.stack([-T[:, 1], T[:, 0]], -1) * .027
-            v = np.concatenate([c + n, c - n, [[-.029, .205], [.029, .205], [.029, .258], [-.029, .258]]]); m = len(c); return np.stack([v[:, 0], 0 * v[:, 0], v[:, 1] + .035], -1), [[i, i + 1, m + i + 1, m + i] for i in range(m - 1)] + [[2 * m, 2 * m + 1, 2 * m + 2, 2 * m + 3]]
+            v, f = E3.interroga(); return v * .242 + V(0, 0, .361), f
         c = bpy.data.curves.new("t", "FONT"); c.body = txt; c.align_x = "CENTER"; c.align_y = "CENTER"; c.offset = .055; c.resolution_u = 6; o = bpy.data.objects.new("t", c)
         bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update(); m = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
         v = np.array([q.co[:] for q in m.vertices]); f = [list(p.vertices) for p in m.polygons]; v -= (v.max(0) + v.min(0)) / 2; e = min(.27 / np.ptp(v[:, 1]), .30 / np.ptp(v[:, 0]))

@@ -100,3 +100,19 @@ def placa(X, Z, y, grosso=.012):
     n, m = X.shape; F = np.stack([X, y(X, Z) - grosso, Z], -1).reshape(-1, 3); A = np.stack([X, y(X, Z) + .012, Z], -1).reshape(-1, 3); g = grade(n, m, False); k = n * m
     b = [i for i in range(m)] + [i * m + m - 1 for i in range(1, n)] + [(n - 1) * m + i for i in range(m - 2, -1, -1)] + [i * m for i in range(n - 2, 0, -1)]
     return np.concatenate([F, A]), g + [[k + j for j in f[::-1]] for f in g] + [[b[(i + 1) % len(b)], b[i], k + b[i], k + b[(i + 1) % len(b)]] for i in range(len(b))]
+
+def interroga():
+    """O "?" do canal E Se? Brasil: grosso, com ponto quadrado. Altura 1, centrado, virado para -y. Use só onde couber natural (roupa, placa, casco, bandeira), não em toda cena."""
+    a = np.linspace(3.3, -.75, 16); c = np.r_[[[.068 * math.cos(q), .385 + .062 * math.sin(q)] for q in a], [[.004, .315], [0, .285]]]; T = np.gradient(c, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; n = np.stack([-T[:, 1], T[:, 0]], -1) * .027
+    v = np.concatenate([c + n, c - n, [[-.029, .205], [.029, .205], [.029, .258], [-.029, .258]]]); m = len(c); v = (v - V(0, (v[:, 1].max() + v[:, 1].min()) / 2)) / np.ptp(v[:, 1])
+    return np.stack([v[:, 0], 0 * v[:, 0], v[:, 1]], -1), [[i, i + 1, m + i + 1, m + i] for i in range(m - 1)] + [[2 * m, 2 * m + 1, 2 * m + 2, 2 * m + 3]]
+class Bandeira:
+    """Bandeira do canal: pano verde com o "?" amarelo dos dois lados. mexe(pe, t, vento, giro)."""
+    def __init__(s, alt=1.5, larg=.85, c="#1f8a3c", marca="#ffd21a"):
+        s.alt, s.l = alt, larg; s.mastro = Peca(tubo([(0, 0, i * alt / 9) for i in range(10)], .022, 8, 2), tinta("#c98a50", brilho=0), .5); m, uv = placa(*np.meshgrid(np.linspace(0, 1, 18), np.linspace(0, 1, 10)), lambda x, z: 0 * x, .004), None; s.base = np.asarray(m[0]); s.pano = Peca(m, tinta(c, brilho=0, tons=True), .7)
+        v, f = interroga(); s.q = v; s.f, s.t_ = Peca((v, f), chapado(marca), 0, liso=False, sombra=False), Peca((v, [k[::-1] for k in f]), chapado(marca), 0, liso=False, sombra=False)
+    def mexe(s, pe, t, vento=1., giro=0.):
+        a = s.l * .66; R = Rz(giro)
+        def onda(u, z, fora): x = u * s.l; return np.stack([x * (1 - .04 * vento), .10 * vento * u * np.sin(u * 7 - t * 11) + fora, s.alt - a + z * a - .10 * (1.2 - vento) * u + .03 * vento * u * np.sin(u * 5 - t * 9)], -1)
+        poe = lambda p, v: p.muda(v @ R.T + V(*pe)); poe(s.mastro, tubo([(0, 0, i * s.alt / 9) for i in range(10)], .022, 8, 2)[0]); b = s.base; poe(s.pano, onda(b[:, 0], b[:, 2], np.sign(b[:, 1] - .001) * .006))
+        h = .78; u = .5 + s.q[:, 0] * a * h / s.l; z = .5 + s.q[:, 2] * h; poe(s.f, onda(u, z, -.020)); poe(s.t_, onda(1 - u, z, .020))

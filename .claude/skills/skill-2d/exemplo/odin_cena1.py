@@ -3,6 +3,7 @@ from kit import *
 from personagem import *
 from efeitos import *
 from mar import *
+import escultura as E3
 from cenario import colinas
 
 DURACAO = 10.
@@ -13,9 +14,9 @@ CEU2 = dict(alto="#2f8fe0", baixo="#d6eef6", nuvem="#ffffff", nuvem_sombra="#b7c
 S0 = V(-1., 27., 0.)  # onde a serpente sai da água
 
 def monta():
-    global eu, mar, bar, vara, cobra, voltas, chuva, raio, ceu_, bate, grito, atchim, brilho, gotas
+    global eu, mar, bar, marca, vara, cobra, voltas, chuva, raio, ceu_, bate, grito, atchim, brilho, gotas
     novo("pintado", sol=(-.55, -.35, .75), cor_sol="#fff2dc"); ceu_ = ceu_abre(CEU1, CEU2); nevoa("#8fb0b8", 40, 330, .55)
-    mar = Mar(); bar = Barco(); vara = Vara(); cobra = Serpente()
+    mar = Mar(); bar = Barco(); marca = E3.Bandeira(); vara = Vara(); cobra = Serpente()
     colinas(150, c="#3f6a5a", longe="#48627c", sem=3)
     voltas = [Peca(E3.malha_tecido(40, 22)[0], tinta("#1f7a72", brilho=.35, tons=True), 1.2) for _ in range(3)]
     eu = Personagem("palito", pele="#ffe6d4", cabelo="franja", cor_cabelo="#e6c878", iris="#2c6a9a", iris2="#8fe0f0", corado=True, roupa="#e9dcc0", calca="#6a4a34", sapato="#5a3a28", sola="#33221c", avental="#8a5230", pedra="#9aa0aa",
@@ -45,7 +46,7 @@ def quadro(t):
     for p, (x, y, r, w) in zip(voltas, ((-13, 34, 5.2, 0.), (-22, 40, 3.6, 1.), (13, 37, 4.6, 2.))):
         a = np.linspace(-.25, math.pi + .25, 14); sobe = math.sin(t * .9 + w) * .7 - 14 * suave(k, .02, .35); p.muda(E3.tecido(np.stack([x + r * np.cos(a), y + 1.5 * np.sin(a * 2), r * 1.05 * np.sin(a) - .6 + sobe], -1), lambda q, a_: 1.9 + 0 * a_, 40, 22)); p.mostra(e < .5)
     # barco e garoto
-    tom = .05 * math.sin(t * 1.3) * (1 - lim(calmo / 3)); bar.mexe((0, 0, hb + .05), .10, tom)
+    tom = .05 * math.sin(t * 1.3) * (1 - lim(calmo / 3)); bar.mexe((0, 0, hb + .05), .10, tom); vento = 1. if e < 0 else max(.18, 1.6 - 1.2 * k); marca.mexe((-1.38, -.12, hb + .40), t * (1 if e < 0 else .75), vento, .12)
     nariz = suave(t, 4.55, 4.95); eu.pose(t, -.05, .26, hb - .16, ang=.25 if t < 8 else .05, senta=True, fala=1. if 0 <= e < .30 else (0. if t < 8.45 or t > 9.3 else .5 + .5 * math.sin(t * 22)), olhar=(0., .25 * nariz if e < 0 else (.30 if 6 < t < 8 else 0.)),
             emo=[(0, "tedio"), (4.55, "medo"), (ESPIRRO, "feliz_fechado"), (ESPIRRO + .5, "choque"), (8.0, "medo")], mao=[(0, "pesca"), (8.1, "medo")], incl=.35 * (0 <= e < .35))
     mao = eu.mao_em["d"]; boia = V(1.75, -1.35, hb * .5 + .05); vara.mexe(mao, (1.55, -1.05, hb + 1.95 + .05 * math.sin(t * 5)), boia)
