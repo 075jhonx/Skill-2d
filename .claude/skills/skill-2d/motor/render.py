@@ -69,7 +69,7 @@ def main():
     p.add_argument("--fps", type=int, default=30); p.add_argument("--de", type=float, default=0); p.add_argument("--ate", type=float); p.add_argument("--foto", type=float)
     p.add_argument("--fios", type=int, default=os.cpu_count()); a = p.parse_args()
     if a._parte:
-        i, n, tot = map(int, a._parte.split("/")); return desenha(a, [(q, a.de + q / a.fps) for q in range(tot) if q // a.fps % n == i], lambda q: f"{a._pasta}/{q:06d}.png")
+        i, n, tot = map(int, a._parte.split("/")); return desenha(a, [(q, a.de + q / a.fps) for q in range(tot) if q // min(a.fps, -(-tot // n)) % n == i], lambda q: f"{a._pasta}/{q:06d}.png")
     w, h = (1920, 1080) if a.longo else (1080, 1920)
     if a.rapido: w, h = w // 2, h // 2
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(a.saida))) as d:
@@ -80,7 +80,7 @@ def main():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{d}/f.png", "-filter_complex", acabamento(m, a.foto), "-frames:v", "1", a.saida], check=True); return
         ate = min(a.ate or m.DURACAO, m.DURACAO); tot = round((ate - a.de) * a.fps)
         if tot <= 0: sys.exit("trecho vazio: confira --de, --ate e DURACAO")
-        placas = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.count("GPU ") if a.gpu else 0; n = min(placas or os.cpu_count(), -(-tot // a.fps)); base = [sys.executable, os.path.abspath(__file__), a.cena, a.saida, "--fps", str(a.fps), "--de", str(a.de), "--fios", "1", "--_pasta", d]
+        placas = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.count("GPU ") if a.gpu else 0; n = min(placas or os.cpu_count(), tot); base = [sys.executable, os.path.abspath(__file__), a.cena, a.saida, "--fps", str(a.fps), "--de", str(a.de), "--fios", "1", "--_pasta", d]
         base += ["--longo"] * a.longo + ["--rapido"] * a.rapido + ["--gpu"] * a.gpu + (["--audio", a.audio] if a.audio else []) + (["--voz", a.voz] if a.voz else [])
         ps = [subprocess.Popen(base + ["--_parte", f"{i}/{n}/{tot}"], stdout=subprocess.DEVNULL, env={**os.environ, **({"CUDA_VISIBLE_DEVICES": str(i)} if a.gpu else {})}) for i in range(n)]
         if any([q.wait() for q in ps]): sys.exit("erro na cena: veja a mensagem acima")
