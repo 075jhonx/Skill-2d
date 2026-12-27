@@ -60,14 +60,13 @@ Estilos prontos em `motor/kit.py` (`ESTILOS`): `ameixa` (contorno grosso escuro,
    python motor/render.py CENA.py saida.mp4 --audio mix.wav --voz voz.wav            # short
    python motor/render.py CENA.py saida.mp4 --longo --audio mix.wav --voz voz.wav    # longo
    ```
-   `--audio` vai para o vídeo; `--voz` só move a boca. `--rapido` sai em metade do tamanho, para aprovar antes. `--de` e `--ate` rendem um trecho. Em 4 núcleos, um quadro inteiro leva uns 5 s: 10 s de vídeo dão perto de meia hora. Vídeo longo pede GPU: `--gpu` usa todas as placas NVIDIA (um processo por placa), por exemplo no Kaggle.
+   `--audio` vai para o vídeo; `--voz` só move a boca. `--rapido` sai em metade do tamanho, para aprovar antes. `--de` e `--ate` rendem um trecho. Em 4 núcleos, um quadro inteiro leva uns 5 s: 10 s de vídeo dão perto de meia hora. Vídeo longo pede GPU.
 6. **Confira** uma folha de quadros do arquivo final: boca, legenda e efeito no tempo certo, nada cobrindo rosto na hora da fala. O script já confere tamanho e número de quadros.
 
 ### O que o motor tem
 
 - `personagem.py`: `Personagem(...)`, `EMOCOES`, `POSES` e `multidao(...)`. `pose(t, emo=[(instante, nome)], mao=[(instante, nome)], anda, passo, ...)`.
 - `cenario.py`: casa, muro de pedra, árvore, coluna, arco, tocha, escadaria, barraca, bandeirinhas, luz de janela etc.
-- `mar.py`: `Mar` (tempestade que vira espelho), `Barco`, `Vara`, `Serpente`, `Chuva`, `Raio`. Em `kit.py`, `ceu_abre` faz um buraco crescer num céu e mostrar outro. Tudo junto em `exemplo/odin_cena1.py`; o som sintetizado dela está em `exemplo/odin_cena1_som.py`.
 - `efeitos.py`: `Explosao`, `Impacto`, `Coluna` (magia), `Estrela`, `Velocidade`, `Lascas`. Crie em `monta()`; em `quadro(t)`, chame `.anima(t)` depois de `camera(...)`.
 - Na cena, `IMPACTO=[(ini, fim)]` deixa o quadro preto e branco; `DRAMA=[(ini, fim)]` deixa azul e preto, só com o vermelho.
 - Tudo depende só de `t`. Use `sorte(n)` em vez de `random`, senão o vídeo pisca.
