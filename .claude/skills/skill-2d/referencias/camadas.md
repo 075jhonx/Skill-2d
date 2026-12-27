@@ -105,6 +105,6 @@ Medido com régua em quadros de corpo inteiro. No V2 o adulto tem quase a mesma 
 - O efeito sempre pinta a cena e sempre tem reação logo depois.
 - Antes do estouro grande há meio segundo de quietude.
 
-@@SOM@@
+## 8. Som e roteiro
 
-@@ROTEIRO@@
+Em andamento: falta terminar a transcrição do V2 e do V3.

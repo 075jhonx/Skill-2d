@@ -7,7 +7,7 @@ description: Cria animação com cara de desenho 2D, feita em 3D no Blender com 
 
 Regra da casa: **parece desenho, mas é 3D pintado**. As referências do usuário são assim: sombra dura em 2 tons, contorno por fora, rosto desenhado chapado, câmera andando dentro do cenário.
 
-> Em construção: o corpo do personagem principal ainda não bate com a folha do usuário (braço comprido e que estica, manga fina, pernas juntas, cabeça redonda demais). Corrija isso em `motor/personagem.py` antes de entregar vídeo com ele.
+> Em construção: o usuário ainda não aprovou o personagem principal. A proporção já segue a folha dele, mas o modelo é simples demais perto das referências (roupa sem dobra, mão e rosto pouco detalhados). Medidas dos três vídeos dele: `referencias/camadas.md`.
 
 Escolha pelo pedido:
 
