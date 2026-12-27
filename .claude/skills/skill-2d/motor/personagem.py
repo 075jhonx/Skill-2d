@@ -66,7 +66,7 @@ class Personagem:
         if chapeu: s._chapeu(P, chapeu, cor_chapeu)
         s.corado = corado; s.gr = grosso; s.olho = olho; s.iris2 = iris2 or tuple(x * .4 + .6 * y for x, y in zip(cor("#ffd9b8"), cor(iris))); s.csob = cor_cabelo
         if barba == "cavanhaque":
-            fio = [s._mecha(a, -1.03 + .09 * (a / .36) ** 2 + .02 * R3, a * (1.05 + .10 * R3), -1.07 + .09 * (a / .36) ** 2 - .19 * (1 - (a / .36) ** 2) - .04 * R3, .0042, 1.03 + .03 * R3, .02) for a, R3 in ((q, sorte(k * 3.3)) for k, q in enumerate(np.linspace(-.35, .35, 64)))]
+            fio = [s._mecha(a, -1.00 + .10 * (a / .36) ** 2 + .05 * R3, a * (1.10 + .35 * R3), -1.10 + .12 * (a / .36) ** 2 - .17 * (1 - (a / .36) ** 2) - .13 * R3, .0040, 1.025 + .05 * R3, .015) for a, R3 in ((q, sorte(k * 3.3)) for k, q in enumerate(np.linspace(-.36, .36, 52)))]
             P("barba", junta(fio + [s._mecha(a * .6, -.845 - .5 * abs(a), a * 1.1, -1.03, .004, 1.03) for a in np.linspace(-.055, .055, 11)]), chapado(cor_cabelo), 0); barba = None
         cc = barba if isinstance(barba, str) else cor_cabelo
         if bigode: P("bigode", junta([s._mecha(l * .01, -.50, l * .46, -.60, .075, 1.09) for l in (-1, 1)]), tinta(bigode if isinstance(bigode, str) else cor_cabelo))
@@ -86,7 +86,7 @@ class Personagem:
             P("braco" + l, m if cheia else br, s.tpele if manga < .15 else Tp(roupa) if cheia else T(roupa), **(dict(uv=uv) if cheia else {})); P("ante" + l, br, s.tpele)
             if not s.esc: P("perna" + l, br, T(calca)); P("mao" + l, s._mao(1., 1), tm); P("pe" + l, move(esfera(.15, (.9, 1.35, .75), 12, 18), T=(0, -.06, .10)), T(sapato)); continue
             P("perna" + l, m, Tp(calca), uv=uv)
-            for q in ("aberta", "solta", "punho", "aponta"): P("mao" + l + q, E3.mao(q, lado), tm)
+            for q in ("aberta", "solta", "punho", "aponta"): P("mao" + l + q, E3.mao(q, lado), tm, .75)
             corpo_, sola_, bico_, cad_ = [(q[0] * V(1.24, 1.14, 1.12), q[1]) for q in E3.tenis()]; ts = T(sapato); P("pe" + l, corpo_, ts); P("bico" + l, bico_, ts, .5); P("sola" + l, sola_, T(sola or ("#e2745a" if sapato == "#f4efe6" else "#3a2520")))
             if cadarco: P("cad" + l, cad_, T(cadarco), .5)
         if moletom:

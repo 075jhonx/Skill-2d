@@ -105,6 +105,35 @@ Medido com régua em quadros de corpo inteiro. No V2 o adulto tem quase a mesma 
 - O efeito sempre pinta a cena e sempre tem reação logo depois.
 - Antes do estouro grande há meio segundo de quietude.
 
-## 8. Som e roteiro
+## 8. Som
 
-Em andamento: falta terminar a transcrição do V2 e do V3.
+| | V1 | V2 | V3 |
+|---|---|---|---|
+| Palavras por minuto de vídeo | 88 | 177 | 150 |
+| Volume médio (LUFS) | -14,0 | -15,4 | -14,0 |
+| Variação de volume (LU) | 4,4 | 3,4 | 3,1 |
+| Subidas bruscas de volume por minuto | 35 | 58 | 66 |
+| Silêncios com mais de 0,3 s | 26 | 51 | 105 |
+
+- Mire em **-14 LUFS, pico até -1 dB**.
+- V1 respira: frase de 4 palavras, 1,2 s, pausa de meio segundo. V2 quase não para de falar. V3 usa frase curta com muito silêncio pequeno.
+- No V2 e no V3 o volume sobe mais perto do corte do que em outro ponto: som de passagem ou pancada costuma colar na troca de plano. No V1 quase não há diferença.
+- No V3 metade dos cortes cai junto do começo de uma fala; no V1, um terço, com o corte um pouco antes da voz.
+- Meio segundo a um segundo de silêncio antes da revelação ou logo depois da pancada (V1 aos 500 s).
+- Som de cada efeito não foi separado: só a voz foi transcrita e o volume medido. Não invente nome de som que não foi ouvido.
+
+## 9. Roteiro
+
+Os três seguem a mesma receita:
+
+1. **Narrador fala com "você"**, no presente. O espectador é o herói. As falas dos personagens entram cortando a narração.
+2. **Começa no meio da ação**, sem apresentação: em até 10 s já há perigo ou poder absurdo.
+3. **Mal-entendido ou segredo** que move tudo, dito em menos de 1 min: o deus que ninguém reconhece, o entregador confundido com o vilão, o treino escondido do pai.
+4. **Herói seco, mundo exagerado.** Frase banal para coisa enorme.
+5. **Objeto bobo que volta** quatro ou mais vezes e muda de sentido: a bota desamarrada, a caixa de pizza, o nó. No fim ele resolve a história.
+6. **Regra dita cedo e cobrada no fim.** Uma frase de treino, repetida na hora decisiva.
+7. **Uma pessoa que diz a verdade** e desmonta o herói. É daí que vem a emoção.
+8. **Queda perto dos 3/4 do vídeo**: perda real, silêncio, cor que some. Depois a virada, vencida pelo laço e não pela força.
+9. **Fecho repetindo uma frase do começo** com outro peso. V2 e V3 terminam com uma escolha para o comentário (ficar ou sair, prender ou soltar).
+
+Para short: use 2, 4, 5 e 9. Uma piada, um objeto, uma volta.
