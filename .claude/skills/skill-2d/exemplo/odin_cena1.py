@@ -1,13 +1,14 @@
 """Roteiro "filho perdido de Odin", cena 1: a serpente, o espirro e o mar virando espelho."""
 from kit import *
-from personagem import *
+from elenco import *
 from efeitos import *
 from mar import *
 import escultura as E3
 from cenario import colinas
 
-DURACAO = 10.
-FALAS = [dict(quem="palito", ini=8.45, fim=9.4, texto="Desculpa!")]
+DURACAO = 21.
+FALAS = [dict(quem="narrador", ini=4.0, fim=4.85, texto="Você espirra."), dict(quem="palito", ini=8.45, fim=9.4, texto="Desculpa!"),
+         dict(quem="narrador", ini=10.2, fim=12.3, texto="Você é filho de Odin."), dict(quem="narrador", ini=12.5, fim=16.2, texto="Mais forte que Thor. Mais forte que qualquer coisa que tenha nome."), dict(quem="narrador", ini=16.5, fim=20.2, texto="E faz dezesseis anos que ninguém pode saber.")]
 ESPIRRO = 5.0
 CEU1 = dict(alto="#16243c", baixo="#5f7f8c", nuvem="#6a7c8c", nuvem_sombra="#26344a", quanto=.95, esc=.9)
 CEU2 = dict(alto="#2f8fe0", baixo="#d6eef6", nuvem="#ffffff", nuvem_sombra="#b7cdea", quanto=.30, esc=1.)
@@ -32,7 +33,10 @@ def quadro(t):
     elif t < 4.55: q = (t - 3.9) / .65; camera((2.6, -5.6, .9), (-.5, 9, 6.6 - .8 * q), 22, giro=-.08, tremor=.05, t=t)
     elif t < ESPIRRO + .55: camera((.35, -3.3, 1.7), (.10, 0, 1.55), 40, tremor=.16 * math.exp(-k * 5) * (e > 0), t=t)
     elif t < 8.0: q = suave(t, ESPIRRO + .55, 7.6); camera((-1., -12.5, 1.7), (-.4 - 3. * q, 14, 8.6 + 4.2 * q), 22, tremor=.10 * math.exp(-(k - .55) * 3), t=t)
-    else: q = suave(t, 8., 10.); camera((.9, -6.4 - .5 * q, 1.55), (.2, 0, 1.25), 32)
+    elif t < 10.: q = suave(t, 8., 10.); camera((.9, -6.4 - .5 * q, 1.55), (.2, 0, 1.25), 32)
+    elif t < 12.4: q = suave(t, 10., 12.4); camera((-.3, -3.9 + .3 * q, 1.75), (-.05, 0, 1.55), 44)
+    elif t < 16.4: q = suave(t, 12.4, 16.4); camera((-4. + 1.5 * q, -15., 3.2 + 1.2 * q), (0, 8, 3.6), 24)
+    else: q = suave(t, 16.4, 21.); camera((.25, -2.9 - 9. * q ** 2, 1.9 + 1.5 * q), (0, .3, 1.55 + .6 * q), 44 - 14 * q)
     # céu e mar
     ceu_(d_estrela, abre, raio.anima(t) if e < 0 else 0.)
     hb = mar.altura(0, 0, t, forca, calmo); som = lim(1 - k * 2.5)
@@ -49,7 +53,7 @@ def quadro(t):
     # barco e garoto
     tom = .05 * math.sin(t * 1.3) * (1 - lim(calmo / 3)); bar.mexe((0, 0, hb + .05), .10, tom); vento = 1. if e < 0 else max(.18, 1.6 - 1.2 * k); marca.mexe((-1.38, -.12, hb + .40), t * (1 if e < 0 else .75), vento, .12)
     nariz = suave(t, 4.55, 4.95); eu.pose(t, -.05, .26, hb - .16, ang=.25 if t < 8 else .05, senta=True, fala=1. if 0 <= e < .30 else (0. if t < 8.45 or t > 9.3 else .5 + .5 * math.sin(t * 22)), olhar=(0., .25 * nariz if e < 0 else (.30 if 6 < t < 8 else 0.)),
-            emo=[(0, "tedio"), (4.55, "medo"), (ESPIRRO, "feliz_fechado"), (ESPIRRO + .5, "choque"), (8.0, "medo")], mao=[(0, "pesca"), (8.1, "medo")], incl=.35 * (0 <= e < .35))
+            emo=[(0, "tedio"), (4.55, "medo"), (ESPIRRO, "feliz_fechado"), (ESPIRRO + .5, "choque"), (8.0, "medo"), (10., "neutro"), (16.4, "tristeza")], mao=[(0, "pesca"), (8.1, "medo"), (10., "pesca")], incl=.35 * (0 <= e < .35))
     mao = eu.mao_em["d"]; boia = V(1.75, -1.35, hb * .5 + .05); vara.mexe(mao, (1.55, -1.05, hb + 1.95 + .05 * math.sin(t * 5)), boia)
     chuva.anima(t, 1. if e < 0 else lim(1 - k * 4)); bate.anima(t); grito.anima(t); atchim.anima(t); brilho.pos = _camera_longe(d_estrela, 420.) if t > 7 else V(0, 0, 0); brilho.anima(t)
 

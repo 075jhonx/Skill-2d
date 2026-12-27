@@ -8,5 +8,6 @@ def principal(nome="principal", **troca):
                                       rosto=dict(cx=.465, w=.215, h=.215, by=-.24, pr=(.170, .188), my=-.72, sz=.17, oz=-.36, bw=.20)), **troca})
 
 def palito(nome="palito", **troca):
-    """Roteiro "filho perdido de Odin": o rosto do principal() num corpo magro, com avental de couro grande demais e a pedra no pescoço."""
-    return principal(nome, **{**dict(moletom=False, estampa=None, roupa="#e9dcc0", calca="#6a4a34", sapato="#5a3a28", sola="#33221c", cadarco="#c9a878", avental="#8a5230", pedra="#9aa0aa", largo=.84, grosso=.80), **troca})
+    """Roteiro "filho perdido de Odin": 16 anos, magro, cabelo claro bagunçado, avental de couro grande demais e a pedra no pescoço."""
+    return Personagem(nome, **{**dict(pele="#ffe2cc", cabelo="rebelde", cor_cabelo="#f0d58a", cor_sob="#8a5a2a", iris="#1c5f9c", iris2="#7fe0ff", corado=True, roupa="#ece2cc", calca="#5a4438", sapato="#5a3a28", sola="#33221c", cadarco="#c9a878", avental="#8a5230", pedra="#9aa0aa",
+                                      corpo="rapaz", largo=.90, grosso=.80, forma=(.50, .49, .56), bochecha=1.25, rosto=dict(cx=.43, w=.225, h=.275, by=-.22, pr=(.190, .250), my=-.78, sz=.075, oz=-.26, bw=.22)), **troca})
