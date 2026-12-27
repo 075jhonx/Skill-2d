@@ -46,9 +46,10 @@ class Personagem:
     def __init__(s, nome, pele="#f3c39a", cabelo="curto", cor_cabelo="#4a2618", roupa="#2f8f86", gola=None, manga=1., calca="#2f2f48",
                  sapato="#f4efe6", iris="#7a4426", chapeu=None, cor_chapeu="#8a5a34", colete=None, cinto=None, saia=None, capa=None,
                  bigode=None, barba=None, orelha="redonda", velho=False, tam=1., largo=1., detalhe=True, mao=None,
-                 iris2=None, corado=False, estampa=None, cor_estampa="#f6cf1c", moletom=False, sola=None, cadarco=None, olho=1., tipo_olho=None, corpo=None, forma=(.56, .53, .54), grosso=1., bochecha=0., rosto=None):
+                 iris2=None, corado=False, estampa=None, cor_estampa="#f6cf1c", moletom=False, sola=None, cadarco=None, olho=1., tipo_olho=None, corpo=None, forma=(.56, .53, .54), grosso=1., bochecha=0., rosto=None, avental=None, pedra=None):
         """barba: True (cheia), "cavanhaque" ou uma cor. estampa: texto no peito. moletom: capuz caído, cordão e barra. iris2: cor de baixo da íris.
-        forma: raios da cabeça; bochecha: 0 é bola; 1 é crânio com têmpora, maçã, queixo, nuca e nariz; rosto: ajustes de cx, w, h, by (olho), pr (íris), my (boca), sz (sobrancelha)."""
+        forma: raios da cabeça; bochecha: 0 é bola; 1 é crânio com têmpora, maçã, queixo, nuca e nariz; rosto: ajustes de cx, w, h, by (olho), pr (íris), my (boca), sz (sobrancelha).
+        avental: cor do avental de couro; pedra: cor da pedra pendurada no pescoço."""
         s.nome, s.tam, s.largo, s.detalhe, s.cap = nome, tam, largo, detalhe, capa
         s.sem = sum(map(ord, nome)); s.tem = {}
         s.R = V(*forma); s.C = CORPOS[corpo or EST["corpo"]]; est = tipo_olho or EST["olho"]
@@ -93,6 +94,13 @@ class Personagem:
             g3, b3 = E3.capuz(); P("capuzc", g3, T(roupa)); P("capuzb", b3, T(roupa))
             z = np.linspace(0, 1, 9)[:, None]; X = np.linspace(-1, 1, 15)[None] * (.185 - .070 * np.clip(z - .25, 0, 1) / .75); P("bolso", E3.placa(X, .152 + .125 * z + 0 * X, lambda x, z: s._frente(x, z, 0.)), T(roupa), .7)
             P("cordao", junta([tubo([(l * .080, 0, .50), (l * .088, 0, .44), (l * .082, 0, .345)], .0095, 8, 2) for l in (-1, 1)] + [tubo([(l * .082, 0, .345), (l * .082, 0, .305)], .0145, 8, 2) for l in (-1, 1)]), T(tuple(x * .6 for x in cor(roupa))), .5)
+        if avental:  # do peito ao joelho, solto da perna embaixo
+            z = np.linspace(-.50, .37, 22)[:, None]; X = np.linspace(-1, 1, 17)[None] * (.175 - .070 * np.clip((z - .16) / .21, 0, 1)); frente = lambda x, z: s._frente(x, np.maximum(z, .14), .018) - .05 * np.clip(.14 - z, 0, 1) + .010 * np.sin(x * 38) * np.clip(.10 - z, 0, .3) / .3
+            P("avental", E3.placa(X, z + 0 * X, frente, .006), Tp(avental)); al = lambda l: tubo([(l * .100, float(s._frente(l * .1, .36, .02)), .36), (l * .125, float(s._frente(l * .125, .46, .015)), .46), (l * .120, -.02, .565)], .013, 8, 2)
+            P("alca", junta([al(1), al(-1)] + [tubo([(l * .165, float(s._frente(l * .165, .15, .015)), .15), (l * .235 * largo, 0, .155), (l * .10, .215 * largo, .16)], .012, 8, 2) for l in (-1, 1)]), T(tuple(q * .7 for q in cor(avental))), .6)
+        if pedra:
+            y = float(s._frente(0, .40, .060)); fio = [tubo([(l * .105, float(s._frente(l * .105, .52, .02)), .53), (l * .05, float(s._frente(l * .05, .46, .035)), .465), (0, y, .425)], .006, 6, 2) for l in (-1, 1)]
+            P("cordel", junta(fio), T("#4a3226"), .4); v, f = esfera(.036, (1, .7, 1.2), 7, 9); P("pedra", (v + V(0, y, .395), f), T(pedra), .7, liso=False)
         if estampa: P("estampa", s._texto(estampa), chapado(cor_estampa), 0, liso=False)
         if gola: P("gola", torno([(.13, .02), (.23, -.03), (.27, .03), (.22, .11), (.13, .10)], 24), T(gola))
         if cinto: P("cinto", torno([(.255, -.05), (.275, -.04), (.275, .03), (.255, .04)], 24), T(cinto)); P("fivela", caixa(0, -.27, -.05, .11, .03, .09, .01), tinta("#e8c05a"))
@@ -334,7 +342,8 @@ class Personagem:
         for n in ("cordao", "estampa"):  # colados na frente do tronco, na curva dele
             if n in s.pc:
                 v = s.pc[n][1].copy(); v[:, 1] += s._frente(v[:, 0], v[:, 2], .022 if n == "cordao" else .016); v[:, 2] = v[:, 2] * e56 + resp * .6; poe(n, v @ I.T + qd)
-        if "bolso" in s.pc: poe("bolso", (s.pc["bolso"][1] * V(1, 1, e56)) @ I.T + qd)
+        for n in ("bolso", "avental", "alca", "cordel", "pedra"):
+            if n in s.pc: poe(n, (s.pc[n][1] * V(1, 1, e56)) @ I.T + qd)
         for n in ("capuzc", "capuzb"):
             if n in s.pc: poe(n, (s.pc[n][1] * V(L, L, 1)) @ I.T + pesc)
         for n in ("cinto", "fivela"):
