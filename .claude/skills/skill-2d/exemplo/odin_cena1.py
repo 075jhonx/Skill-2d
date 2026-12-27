@@ -41,7 +41,8 @@ def quadro(t):
     desce = suave(t, 3.3, 4.9); bal = math.sin(t * 1.1); topo = V(-2.2 + bal * 1.2, 21 - 13 * desce, 19.5 - 9.6 * desce); C = np.array([S0 - V(0, 0, 4), S0 + V(.4, 1.5, 4), S0 + V(2.4 + bal, 4.5, 11), S0 + V(1.4, 2.5, 18 - 3 * desce), topo + V(.6, 4.5, 1.6 + 1.5 * desce), topo + V(0, 1.6, .5)])
     C = curva_lisa(C, 60); frente = V(.10, -1, -.42 - .35 * desce); boca_ = .35 + .10 * math.sin(t * 3) + .75 * suave(t, 3.2, 3.9)
     if e > 0:  # o corpo todo segue a cabeça, esticado, até virar um pontinho
-        d = d_estrela; s = 42 * (k / .6) ** 2.2; i = np.linspace(1, 0, 60)[:, None]; voo = topo + d * s - d * i * 58 - V(0, 0, 13) * i ** 1.6 + V(1, 0, .35) * np.sin(i * 8 - k * 14) * 6. * i ** .7; m = suave(k, 0, .30); C = C * (1 - m) + voo * m; topo = topo + d * s; frente = V(.15 + .5 * math.sin(k * 9), -1, .2); boca_ = 1.0
+        d = d_estrela; s = 42 * (k / .6) ** 2.2; i = np.linspace(1, 0, 60)[:, None]; voo = topo + d * s - d * i * 58 - V(0, 0, 13) * i ** 1.6 + V(1, 0, .35) * np.sin(i * 8 - k * 14) * 6. * i ** .7; m = suave(k, 0, .30); voo[:, 1] = np.maximum(voo[:, 1], 9.); C = C * (1 - m) + voo * m;  # o corpo nunca passa entre a câmera e o barco
+        topo = topo + d * s; frente = V(.15 + .5 * math.sin(k * 9), -1, .2); boca_ = 1.0
     cobra.mostra(e < 2.02); cobra.corpo(C, 3.1 - .7 * lim(k * 3), rabo=lim(k * 4)); cobra.cabeca(topo, frente, boca_, 4.6, rola=(k * 5 if e > .2 else .06 * bal))
     for p, (x, y, r, w) in zip(voltas, ((-13, 34, 5.2, 0.), (-22, 40, 3.6, 1.), (13, 37, 4.6, 2.))):
         a = np.linspace(-.25, math.pi + .25, 14); sobe = math.sin(t * .9 + w) * .7 - 14 * suave(k, .02, .35); p.muda(E3.tecido(np.stack([x + r * np.cos(a), y + 1.5 * np.sin(a * 2), r * 1.05 * np.sin(a) - .6 + sobe], -1), lambda q, a_: 1.9 + 0 * a_, 40, 22)); p.mostra(e < .5)
